@@ -1,0 +1,157 @@
+"""Extend one upstream font to the whole character set."""
+
+from . import charset as C, marks as M
+from .compose import Composer
+from .features import extend_kerning, feature_source, install, mark_class
+from .geometry import Path, move, skew
+from .source import Source
+from .symbols import Symbols
+from .writer import Writer
+
+
+def build_font(sources, config, target):
+    source = Source(sources, config)
+    composer = Composer(source)
+    symbols = Symbols(source, composer)
+    composer.symbols = symbols
+    writer = Writer(source)
+    slant = config.slant
+    lean = lambda path: skew(path, slant) if slant else path
+    lean_point = lambda p: (p[0] + p[1] * slant, p[1])
+
+    # Shapes are all taken from upstream outlines before any glyph is written.
+    letters, missing = {}, []
+    for char in C.LETTERS:
+        glyph = composer.letter(char)
+        if glyph is None:
+            missing.append(char)
+        else:
+            letters[char] = glyph
+    signs = {}
+    wanted = [*C.ASCII_SYMBOLS, *C.SYMBOLS, *C.MODIFIERS, *C.RAISED, *C.SUPERIORS, *C.INFERIORS, *C.FRACTIONS]
+    for char in wanted:
+        if source.has(char):
+            continue
+        made = symbols.build(char)
+        if made is None:
+            missing.append(char)
+        else:
+            signs[char] = made
+
+    names, bases, inherits = {}, {}, {}
+    for char, glyph in letters.items():
+        twin = names.get(char.upper()) if config.kind == "dropcaps" and len(char.upper()) == 1 else None
+        if source.has(char):
+            names[char] = source.cmap[ord(char)]
+        elif twin and _same(glyph, letters[char.upper()]):
+            # drop caps draw both cases alike; share the outline
+            names[char] = writer.cmap[ord(char)] = twin
+        else:
+            names[char] = writer.add(writer.name_for(char), lean(glyph.path), glyph.advance, ord(char))
+        bases.setdefault(names[char], {k: lean_point(p) for k, p in glyph.anchors.items()})
+        if glyph.base and glyph.base != char and source.has(glyph.base):
+            inherits[names[char]] = source.cmap[ord(glyph.base)]
+    for char, (path, advance) in signs.items():
+        names[char] = writer.add(writer.name_for(char), lean(path), advance, ord(char))
+        if char == "◌":
+            anchors = composer.anchors("o", source.small, path)
+            bases[names[char]] = {k: lean_point(p) for k, p in anchors.items()}
+
+    _spaces(source, writer, names)
+
+    # Combining marks: one set, drawn at the height of the small letters
+    small, table = source.small, source.small_marks
+    half = small.w("o") / 2
+    marks = {}
+    for char in C.COMBINING:
+        code = ord(char)
+        kind = mark_class(code)
+        o = composer.letter("o")
+        y = o.anchors[kind][1]
+        shape = move(table[code], -half, y)
+        name = writer.add(writer.name_for(char), lean(shape), 0, code)
+        b = shape.bounds
+        stack = (-half, b[3] - 0.45 * table["gap"]) if kind == "top" else (-half, b[1] + 0.35 * table["gap"])
+        marks[name] = (kind, lean_point((-half, y)), lean_point(stack))
+
+    # Alternates reached through features
+    dotless = {}
+    if small.kind == "lc":
+        for char in ("i", "j", "ɨ", "ɉ", "ʝ", "į", "ị", "ḭ"):
+            bare = {"i": "ı", "j": "ȷ"}.get(char)
+            if bare:
+                dotless[names[char]] = names[bare]
+                continue
+            parts = C.decompose(char)
+            glyph = composer.letter(char, dotted=False) if not parts else _bare_accented(composer, char, *parts)
+            name = writer.add(names[char] + ".dotless", lean(glyph.path), glyph.advance)
+            dotless[names[char]] = name
+            bases[name] = {k: lean_point(p) for k, p in glyph.anchors.items()}
+    dotted_i = None
+    if small.kind == "sc":
+        # Small capitals show i without its dot; Turkish and its relatives need it back
+        glyph = composer.accented("i", "i", [M.DOT])
+        name = writer.add("i.dotted", lean(glyph.path), glyph.advance)
+        bases[name] = {k: lean_point(p) for k, p in glyph.anchors.items()}
+        dotted_i = (names["i"], name)
+        inherits[name] = names["i"]
+    romanian = {names[a]: names[b] for a, b in zip("ŞşŢţ", "ȘșȚț")}
+    marshallese = {}
+    for char in "ĻļŅņ":
+        base = C.decompose(char)[0]
+        letter = composer.letter(base)
+        x, y = letter.anchors["bottom"]
+        from .compose import join
+        path = join(letter.path, move(composer.marks_of(letter.case)[M.CEDILLA], x, y))
+        name = writer.add(names[char] + ".loclMAH", lean(path), letter.advance)
+        bases[name] = dict(bases[names[char]])
+        marshallese[names[char]] = name
+        inherits[name] = names[base]
+    catalan = None
+    if "·" in names or source.has("·"):
+        dot = names.get("·") or source.cmap[0xB7]
+        path, advance = symbols.catalan_dot()
+        narrow = writer.add("periodcentered.loclCAT", lean(path), advance)
+        catalan = (dot, narrow, [names["l"], names["L"]] if names["l"] != names["L"] else [names["l"]])
+
+    writer.finish_glyphs()
+    font = writer.font
+    install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan))
+    extend_kerning(font, inherits)
+    writer.finish_metrics()
+    writer.finish_names()
+    writer.save(target)
+    return missing
+
+
+def _same(a, b):
+    close = lambda p, q: all(abs(x - y) < 1 for x, y in zip(p, q))
+    return a is not b and abs(a.advance - b.advance) < 1 and close(a.path.bounds, b.path.bounds) and abs(a.path.area - b.path.area) < 50
+
+
+def _bare_accented(composer, char, base, marks):
+    letter = composer.letter(base, dotted=False)
+    held = composer.cache.get((base, True))
+    composer.cache[(base, True)] = letter
+    glyph = composer.accented(char, base, marks)
+    composer.cache[(base, True)] = held
+    return glyph
+
+
+def _spaces(source, writer, names):
+    upm = source.font["head"].unitsPerEm
+    space = source.advance(" ") if source.has(" ") else round(0.25 * upm)
+    for code, width in C.SPACES.items():
+        char = chr(code)
+        if source.has(char) or code in writer.cmap:
+            continue
+        if width is None:
+            donor = {0xAD: "-", 0x2011: "-", 0xA0: " "}[code]
+            if ord(donor) in writer.cmap:
+                writer.cmap[code] = writer.cmap[ord(donor)]
+            continue
+        if isinstance(width, str):
+            advance = source.advance(width) if source.has(width) else space
+        else:
+            advance = width * upm
+        writer.add(writer.name_for(char), Path(), advance, code)

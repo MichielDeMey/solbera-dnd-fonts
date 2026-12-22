@@ -1,5 +1,54 @@
 # Summary
 
+![Samples of all eight families in Czech, Polish, Turkish, Vietnamese, Hausa, Ewe, Latvian, Yoruba and more](preview.png)
+
+## Extended Latin fork
+
+This fork extends all 23 fonts from 56-190 characters to about 1,050-1,095, so that they can set every Latin-script language. `tools/check.py` shapes the alphabets of the 894 Latin-script languages that have one listed in Google Fonts' [language database](https://github.com/googlefonts/lang); all of them pass in every font. Upstream, the same alphabets were complete for 129 to 191 languages, depending on the font.
+
+**Added**
+
+- All of Latin-1, Latin Extended-A and Latin Extended Additional (including Vietnamese), and Latin Extended-B except 13 phonetic signs no orthography uses.
+- The African, Native American, Uyghur, Zhuang, Azerbaijani and historical letters from the other Latin blocks: `Ɓɓ Ɖɖ Əə Ɛɛ Ŋŋ Ɔɔ Ʉʉ Ʒʒ Ⱨⱨ Ꞌꞌ` and so on, plus `ẞ`.
+- Combining marks with anchors, so letters without a precomposed form also work: `ẹ́ ɔ̃ ɛ̀ m̃ n̓ Ė́`.
+- Modifier letters, quotation marks, guillemets, `¡ ¿ § № ª º`, currency signs, fractions, superscripts, and the ASCII signs some fonts lacked.
+- Language forms: comma-below `ș ț` in Romanian text, `i` with its dot in Turkish and Azerbaijani small caps, `l·l` in Catalan, the real cedilla in Marshallese. Where an app does not pass on the language, stylistic set 1 (`ss01`) turns on the dotted small-cap `i`.
+- Accented letters kern like the plain letter, in the fonts that have kerning.
+
+**Fixed**
+
+- Mr Eaves: `Á Â Ä Å Ç È É Ê Ë Í Î Ï Ñ Ò Ó Ô Ö Ø Ü` had no accents, `Þ` and `þ` were swapped, `ß` was an S and `|` an l.
+- Dungeon Drop Case: all accented letters were shown without their accents, and `ß` was an s.
+- Nodesto: `È É è é` are redrawn in Italic, Bold and Bold Italic. Italic and Bold had none of the accents, Bold Italic only those on the lowercase.
+- Scaly Sans: `¨` was a full stop.
+- Scaly Sans Caps: the line height was zero on macOS.
+
+**Unchanged**
+
+File names, family names, and the shape and width of every character not listed under "Fixed". Line spacing on Windows and macOS keeps its values; software that reads the OS/2 typographic metrics (some Linux and Android apps) may now use the Windows line height.
+
+**Limits**
+
+- The two drop-cap fonts still have no figures and lack a few signs (`% & ( ) * ;`).
+- Letters without a relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ` and a few more) are drawn plainly in the drop-cap fonts, without ornament.
+- New glyphs are not hinted.
+- The shapes are generated and were checked by eye and by script, not by native readers of each language. Corrections are welcome.
+
+**Building**
+
+`sources/` holds the untouched upstream files. The rest is generated from them:
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r tools/requirements.txt
+python tools/build.py
+python tools/check.py
+```
+
+Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, and per-font settings in `config.py`.
+
+## Origin
+
 This is a copy of Solbera's CC-BY-SA-4.0 fonts taken from [his Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/3vpphx/5e_font_package_embeddable_cc_edition/), combined with Ryrok's fixes from [this Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/4loka0/fixed_versions_of_solberas_fonts/) and fixes and additions by [Ners](https://www.reddit.com/r/UnearthedArcana/comments/71wzc2/new_indesign_template_and_open_source_fonts/) ("Remake") with some minor adjustment made by [LUCASTUCIOUS](http://github.com/lucastucious).
 
 The following table contains names and usage details:

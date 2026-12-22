@@ -1,0 +1,262 @@
+"""Diacritics for one case of one font.
+
+Every mark is centred on x=0. Marks above have y=0 at the top of the letter,
+marks below at its foot, overlays at mid-height, so placing a mark is a move.
+"""
+
+from .geometry import (
+    Nib, affine, center, combine, contours, ellipse, flip, mirror, move, parse, polygon, rect,
+    scale, stroke, turn, union,
+)
+
+GRAVE, ACUTE, CIRCUMFLEX, TILDE, MACRON, OVERLINE = 0x300, 0x301, 0x302, 0x303, 0x304, 0x305
+BREVE, DOT, DIERESIS, HOOK, RING, DOUBLE_ACUTE, CARON = 0x306, 0x307, 0x308, 0x309, 0x30A, 0x30B, 0x30C
+HORN, DOT_BELOW, COMMA_BELOW, CEDILLA, OGONEK = 0x31B, 0x323, 0x326, 0x327, 0x328
+
+
+def _single(path, wanted):
+    """The contours of a composite that satisfy `wanted(bounds)`."""
+    out = [contour for contour in contours(path) if wanted(contour.bounds)]
+    return combine(*out) if out else None
+
+
+def _above(source, char, height):
+    if not source.has(char):
+        return None
+    return _single(source.path(char), lambda b: b[1] > 0.96 * height)
+
+
+def _centred(path):
+    return move(path, -center(path)[0])
+
+
+def build_marks(source, case):
+    lower = case.kind != "cap" and source.config.kind != "dropcaps"
+    pick = (lambda s: s.lower()) if lower else (lambda s: s)
+    H, S, T, style = case.H, case.S, case.T, case.style
+    span = (H - case.b) if lower else 0.7 * (H - case.b)
+    narrow = min(1, max(0.72, case.Ow / (1.0 * (H - case.b)))) if case.kind != "lc" else 1
+    u = span * narrow
+    ink = style == "ink"
+    cap = "round" if ink else "butt"
+    m = {}
+
+    def native(code, chars):
+        for char in pick(chars):
+            found = _above(source, char, H)
+            if found is not None:
+                m[code] = move(_centred(found), 0, -H)
+                return True
+        return False
+
+    def add(code, path):
+        if code not in m:
+            m[code] = _centred(path)
+
+    # Accents the font already carries, taken from its own composites
+    for code, chars in ((GRAVE, "ÀÈ"), (ACUTE, "ÁÉ"), (CIRCUMFLEX, "ÂÊ"), (TILDE, "ÃÑ"), (DIERESIS, "ÄË"), (RING, "Å")):
+        native(code, chars)
+    if ACUTE not in m and GRAVE in m:
+        m[ACUTE] = mirror(m[GRAVE])
+    if GRAVE not in m and ACUTE in m:
+        m[GRAVE] = mirror(m[ACUTE])
+
+    known = [m[c].bounds for c in (GRAVE, ACUTE, CIRCUMFLEX) if c in m]
+    gap = known[0][1] if known else 0.13 * span
+    high = known[0][3] - known[0][1] if known else 0.32 * span
+    gap = max(gap, 0.07 * span)
+    # weights: a mark is drawn lighter than a stem
+    heavy = {"serif": 0.62, "wedge": 0.62, "sans": 0.86, "ink": 0.75, "ornate": 0.6}[style] * S
+    light = min(T, heavy) if style != "ornate" else max(T, 0.28 * S)
+    nib = Nib(heavy, light, cap)
+    even = Nib((heavy + light) / 2, (heavy + light) / 2, cap)
+    top = gap + high
+
+    def line(spec, pen=nib, profile=None, w=1.0, h=1.0, **kw):
+        """Stroke in a box of u wide, `high` tall, sitting on `gap`."""
+        segs = [tuple((x * u * w, gap + y * high * h) for x, y in seg) for seg in parse(spec)]
+        return stroke(segs, pen, profile=profile, **kw)
+
+    if ink:
+        add(ACUTE, line("M -.12 .1 C -.05 .4 .05 .7 .13 .95", even, [0.75, 1.15]))
+        add(CIRCUMFLEX, union(line("M -.26 .1 C -.15 .4 -.08 .7 0 .92", even), line("M 0 .92 C .07 .7 .14 .4 .25 .12", even, [1, 0.85])))
+    elif style == "ornate":
+        add(ACUTE, polygon([(-0.13 * u, gap), (0.05 * u, top), (0.2 * u, top - 0.12 * high), (-0.1 * u, gap)]))
+        add(CIRCUMFLEX, polygon([(-0.27 * u, gap), (-0.02 * u, top), (0.03 * u, top), (0.27 * u, gap), (0.22 * u, gap - 0.02 * high), (0.0, top - 0.42 * high), (-0.24 * u, gap)]))
+    else:
+        a = min(0.17 * u, heavy * 1.05)
+        add(ACUTE, polygon([(-0.13 * u, gap), (0.14 * u - a, top), (0.16 * u, top), (-0.13 * u + max(light, 0.35 * a), gap)]))
+        w, k = 0.27 * u, max(light, 0.6 * heavy)
+        add(CIRCUMFLEX, polygon([(-w, gap), (-0.42 * k, top), (0.42 * k, top), (w, gap), (w - k * 0.85, gap), (0, top - 0.45 * high), (-w + k * 0.85, gap)]))
+    add(GRAVE, mirror(m[ACUTE]))
+    add(CARON, flip(m[CIRCUMFLEX]))
+    if TILDE not in m:
+        spec = "M -.31 .3 C -.27 .62 -.2 .78 -.11 .78 C -.02 .78 .03 .42 .12 .42 C .2 .42 .27 .55 .31 .9"
+        m[TILDE] = _centred(line(spec, Nib(light, heavy * (0.95 if style == "wedge" else 0.8), cap), [0.55, 1, 1, 0.55], h=0.92))
+
+    # Dots: the font's own dieresis, dotted i or full stop
+    radius = None
+    if DIERESIS in m:
+        dot = _centred(contours(m[DIERESIS])[0])
+        radius = (dot.bounds[2] - dot.bounds[0]) / 2
+    else:
+        donor = None
+        if case.kind == "lc":
+            donor = _single(source.path("i"), lambda b: b[1] > 0.96 * H)
+        elif source.has("."):
+            donor = source.path(".")
+        size = min(0.22 * u, 1.05 * S if style != "ink" else S)
+        if donor is not None:
+            x0, y0, x1, y1 = donor.bounds
+            donor = scale(donor, size / (y1 - y0))
+        else:
+            donor = polygon([(0, -size * 0.62), (size * 0.5, 0), (0, size * 0.62), (-size * 0.5, 0)])
+        dot = _centred(donor)
+        dot = move(dot, 0, gap - dot.bounds[1] + 0.12 * high)
+        radius = size / 2
+        spread = max(0.17 * u, 1.5 * radius)
+        m[DIERESIS] = combine(move(dot, -spread), move(dot, spread))
+    m[DOT] = dot
+    dot0 = move(dot, 0, -center(dot)[1])  # centred on the origin
+    dh = dot0.bounds[3]
+
+    if RING not in m:
+        r, t = max(0.17 * u, 0.5 * high), max(light, 0.42 * heavy if style != "wedge" else 0.6 * heavy)
+        if ink or style == "wedge":
+            t = min(t, 0.13 * u)
+            r = max(r, 2.0 * t)
+        cy = gap * 0.6 + r
+        ring = ellipse(0, cy, r)
+        hole = ellipse(0, cy, r - t)
+        hole.reverse()
+        m[RING] = combine(ring, hole)
+
+    # Level marks
+    tw = {"serif": 0.75, "wedge": 0.75, "sans": 0.85, "ink": 0.8, "ornate": 0.55}[style] * heavy
+    tw = max(tw, light * 0.9)
+    mw = 0.29 * u
+    my = gap + 0.42 * high
+
+    def dash(y, half=mw, t=tw):
+        if ink:
+            return stroke(parse(f"M {-half} {y - t * 0.1} C {-half / 3} {y + t * 0.15} {half / 3} {y - t * 0.12} {half} {y + t * 0.1}"), Nib(t, t, "round"))
+        return rect(-half, y - t / 2, half, y + t / 2)
+
+    m[MACRON] = dash(my)
+    m[OVERLINE] = dash(my, 0.42 * u)
+    m[BREVE] = _centred(line("M -.27 1 C -.25 .3 -.12 .12 0 .12 C .12 .12 .25 .3 .27 1", Nib(light * 1.1, heavy * 0.85, cap), [0.7, 1.1, 0.7], h=0.9))
+    m[0x311] = flip(m[BREVE])  # inverted breve
+    m[0x30D] = _centred(line("M 0 .05 L 0 1", even))
+    m[0x30E] = combine(move(m[0x30D], -0.11 * u - even.thick * 0.3), move(m[0x30D], 0.11 * u + even.thick * 0.3))
+    width = m[ACUTE].bounds[2] - m[ACUTE].bounds[0]
+    step = max(0.72 * width, 0.62 * heavy + 0.09 * u)
+    slim = scale(m[ACUTE], 0.86, 1, origin=(0, 0))
+    m[DOUBLE_ACUTE] = _centred(combine(move(slim, -step / 2 - 0.02 * u), move(slim, step / 2 + 0.02 * u)))
+    m[0x30F] = mirror(m[DOUBLE_ACUTE])  # double grave
+    m[HOOK] = _centred(line("M -.13 .82 C -.08 1.02 .16 1.04 .16 .76 C .16 .52 -.02 .5 -.02 .1", Nib(heavy * 0.85, light, cap), [0.9, 1, 1], h=1.12))
+    m[0x310] = combine(move(m[BREVE], 0), move(dot0, 0, gap + 1.05 * high + dh))
+    m[0x33D] = _centred(union(line("M -.15 .05 L .15 .95", even), line("M -.15 .95 L .15 .05", even)))
+    m[0x346] = _centred(union(line("M -.24 .7 L .24 .7", even), line("M -.21 .75 L -.21 .1", even), line("M .21 .75 L .21 .1", even)))
+
+    # The comma family: the font's own comma, else a drawn teardrop
+    if source.has(",") and style != "ornate":
+        comma = source.path(",")
+    else:
+        d = 1.05 * S
+        comma = union(ellipse(0, 0, d / 2), stroke(parse(f"M {d * 0.28} 0 C {d * 0.3} {-d * 0.5} {d * 0.1} {-d * 0.85} {-d * 0.35} {-d * 1.1}"), Nib(0.42 * d, 0.42 * d, "butt"), profile=[1, 0.35]))
+    comma = scale(comma, 0.86 if style != "wedge" else 0.72)
+    ch = comma.bounds[3] - comma.bounds[1]
+    if ch > 0.62 * u:
+        comma = scale(comma, 0.62 * u / ch)
+    comma = _centred(comma)
+    raised = move(comma, 0, gap * 0.9 - comma.bounds[1])
+    m[0x313] = raised
+    m[0x312] = turn(raised)
+    m[0x314] = mirror(raised)
+    m[0x315] = raised
+
+    # Below
+    drop = -max(gap, 0.1 * span)
+    under = lambda path, extra=0: move(path, 0, drop + extra - path.bounds[3])
+    m[DOT_BELOW] = under(dot0)
+    m[0x324] = under(m[DIERESIS])
+    m[0x325] = under(m[RING])
+    m[COMMA_BELOW] = under(comma, 0.02 * span)
+    m[0x331] = under(m[MACRON], -0.02 * span)
+    m[0x332] = under(m[OVERLINE], -0.02 * span)
+    m[0x333] = under(combine(m[OVERLINE], move(m[OVERLINE], 0, 1.9 * tw)), -0.02 * span)
+    m[0x32C] = under(m[CARON])
+    m[0x32D] = under(m[CIRCUMFLEX])
+    m[0x32E] = under(m[BREVE])
+    m[0x32F] = under(m[0x311])
+    m[0x330] = under(m[TILDE])
+    m[0x329] = under(m[0x30D])
+    m[0x316] = under(m[GRAVE])
+    m[0x317] = under(m[ACUTE])
+    m[0x32A] = under(m[0x346])
+    m[0x33A] = under(flip(m[0x346]))
+    m[0x33B] = under(line("M -.15 .1 L .15 .1 L .15 .9 L -.15 .9 L -.15 .05", even))
+    plus_v, plus_h = line("M 0 0 L 0 1", even), line("M -.17 .5 L .17 .5", even)
+    m[0x31F] = under(_centred(union(plus_v, plus_h)))
+    m[0x320] = under(_centred(plus_h))
+    m[0x31D] = under(_centred(union(plus_v, line("M -.2 .08 L .2 .08", even))))
+    m[0x31E] = under(_centred(union(plus_v, line("M -.2 .92 L .2 .92", even))))
+    m[0x318] = under(_centred(union(plus_h, line("M .17 0 L .17 1", even))))
+    m[0x319] = under(_centred(union(plus_h, line("M -.17 0 L -.17 1", even))))
+    half_ring = line("M .12 1 C -.12 1 -.12 0 .12 0", even)
+    m[0x31C] = under(_centred(half_ring))
+    m[0x339] = under(_centred(mirror(half_ring)))
+    m[0x348] = under(m[0x30E])
+
+    # Cedilla: detached upstream shape if there is one, else drawn onto the letter
+    char = pick("Ç")
+    native_cedilla = None
+    if source.has(char):
+        native_cedilla = _single(source.path(char), lambda b: b[3] < 0.12 * H)
+    if native_cedilla is not None:
+        m[CEDILLA] = _centred(native_cedilla)
+    else:
+        q = 0.30 * span
+        s = q
+        pts = lambda x, y: (x * s, y * q)
+        spec = "M .06 .06 L -.06 -.26 C .2 -.2 .42 -.3 .42 -.54 C .42 -.8 .1 -.92 -.3 -.82"
+        segs = [tuple(pts(x, y) for x, y in seg) for seg in parse(spec)]
+        pen = Nib(heavy * 0.85, light, cap)
+        m[CEDILLA] = union(stroke(segs[:1], Nib(max(light, 0.4 * heavy), light, cap)), stroke(segs[1:], pen, [0.7, 1.1, 0.8]))
+
+    q = 0.36 * span
+    segs = [tuple((x * q, y * q) for x, y in seg) for seg in parse("M .1 .12 C -.12 -.06 -.34 -.3 -.34 -.5 C -.34 -.78 .02 -.84 .3 -.66")]
+    m[OGONEK] = stroke(segs, Nib(heavy * 0.95, max(light, 0.35 * heavy), cap), [0.55, 1.05, 0.7])
+    q = 0.40 * span
+    segs = [tuple((x * q, y * q) for x, y in seg) for seg in parse("M -.16 -.02 C .2 -.02 .42 .12 .4 .52")]
+    m[HORN] = stroke(segs, Nib(heavy, max(light, 0.5 * heavy), cap), [0.6, 0.9, 1.15], ball_end=0 if style in ("sans", "wedge", "ink") else heavy * 1.05)
+
+    # Overlays, centred on the origin
+    m[0x334] = move(m[TILDE], 0, -center(m[TILDE])[1])
+    m[0x335] = dash(0, 0.2 * u)
+    m[0x336] = dash(0, 0.5 * u)
+    m[0x337] = _centred(stroke(parse(f"M {-0.16 * u} {-0.2 * span} L {0.16 * u} {0.2 * span}"), even))
+    m[0x338] = _centred(stroke(parse(f"M {-0.36 * u} {-0.62 * span} L {0.36 * u} {0.62 * span}"), even))
+
+    # Contour tones
+    low, hi = 0.25, 0.85
+    tone = lambda spec: _centred(line(spec, Nib(tw, tw, cap)))
+    m[0x1DC4] = tone(f"M -.3 {low} C -.2 {low} -.1 {low} 0 {low} C .1 {low} .2 .6 .3 {hi}")
+    m[0x1DC5] = tone(f"M -.3 {hi} C -.2 .6 -.1 {low} 0 {low} C .1 {low} .2 {low} .3 {low}")
+    m[0x1DC6] = tone(f"M -.3 {hi} C -.2 {hi} -.1 {hi} 0 {hi} C .1 {hi} .2 .5 .3 {low}")
+    m[0x1DC7] = tone(f"M -.3 {low} C -.2 .5 -.1 {hi} 0 {hi} C .1 {hi} .2 {hi} .3 {hi}")
+
+    # Ties span two letters: centred on the join
+    wide = Nib(light, heavy * 0.9, cap)
+    m[0x361] = line("M -.62 .1 C -.4 1.1 .4 1.1 .62 .1", wide, [0.6, 1, 0.6])
+    m[0x35C] = under(flip(m[0x361]))
+    m[0x35F] = under(dash(0, 0.62 * u), -0.05 * span)
+    m[0x35E] = dash(my, 0.62 * u)
+    m[0x360] = affine(m[TILDE], a=1.9)
+    m[0x35D] = affine(m[BREVE], a=1.9)
+
+    # Aliases with their own code points
+    m[0x340], m[0x341] = m[GRAVE], m[ACUTE]
+    m["dot"], m["comma"], m["gap"], m["high"] = dot0, comma, gap, high
+    m["even"], m["span"], m["u"] = even, span, u
+    return m

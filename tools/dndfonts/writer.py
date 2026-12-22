@@ -1,0 +1,159 @@
+"""Put new glyphs into a copy of the upstream font."""
+
+import cffsubr
+from fontTools.agl import UV2AGL
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables._c_m_a_p import cmap_format_4
+
+VERSION = "2.000"
+CREDIT = "Extended Latin: all Latin-script languages (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
+
+
+class Writer:
+    def __init__(self, source):
+        self.source = source
+        self.font = source.font
+        self.cff = "CFF " in self.font
+        self.order = list(self.font.getGlyphOrder())
+        self.names = set(self.order)
+        self.cmap = dict(source.cmap)
+        self.widths = dict(self.font["hmtx"].metrics)
+        self.quads = {}
+        self.added = []
+        if self.cff:
+            self.top = self.font["CFF "].cff.topDictIndex[0]
+            self.strings = self.top.CharStrings
+            self.private = self.top.Private
+
+    def name_for(self, char, suffix=""):
+        code = ord(char)
+        name = UV2AGL.get(code) or (f"uni{code:04X}" if code < 0x10000 else f"u{code:05X}")
+        name += suffix
+        if name in self.names:
+            users = [c for c, g in self.cmap.items() if g == name and c != code]
+            if users or (self.cmap.get(code) != name and name in self.cmap.values()):
+                name += ".latn"
+        return name
+
+    def add(self, name, path, advance, code=None):
+        """Add or replace a glyph. `path` is in final (slanted) coordinates."""
+        advance = round(advance)
+        fresh = name not in self.names
+        if self.cff:
+            pen = T2CharStringPen(advance - self.private.nominalWidthX, None, roundTolerance=0.5)
+            path.draw(pen)
+            string = pen.getCharString(private=self.private, globalSubrs=self.font["CFF "].cff.GlobalSubrs)
+            if fresh:
+                index = self.strings.charStringsIndex
+                index.append(string)
+                self.strings.charStrings[name] = len(index) - 1
+                self.top.charset.append(name)
+            else:
+                self.strings[name] = string
+        else:
+            pen = TTGlyphPen(None)
+            path.draw(Cu2QuPen(pen, max_err=self.font["head"].unitsPerEm / 1500))
+            self.quads[name] = pen.glyph()
+        if fresh:
+            self.names.add(name)
+            if not self.cff:
+                self.order.append(name)
+        bounds = path.bounds if len(list(path.segments)) else (0, 0, 0, 0)
+        self.widths[name] = (advance, round(bounds[0]))
+        if code is not None:
+            self.cmap[code] = name
+        self.added.append(name)
+        return name
+
+    def finish_glyphs(self):
+        font = self.font
+        if self.cff:
+            font.setGlyphOrder(self.top.charset)
+            font["maxp"].numGlyphs = len(self.top.charset)
+        else:
+            font.setGlyphOrder(self.order)
+            glyf = font["glyf"]
+            glyf.setGlyphOrder(self.order)
+            for name, glyph in self.quads.items():
+                glyf[name] = glyph
+            for name in self.quads:
+                glyf[name].recalcBounds(glyf)
+                self.widths[name] = (self.widths[name][0], getattr(glyf[name], "xMin", 0))
+        font["hmtx"].metrics = self.widths
+        if font["post"].formatType == 2.0:
+            font["post"].extraNames, font["post"].mapping = [], {}
+        self._cmap()
+
+    def _cmap(self):
+        table = self.font["cmap"]
+        kept = []
+        for sub in table.tables:
+            if sub.platformID == 1 and sub.format in (0, 6):
+                # the legacy Mac table can only say what MacRoman says
+                mapping = {}
+                for byte in range(256):
+                    code = ord(bytes([byte]).decode("mac_roman"))
+                    if code in self.cmap:
+                        mapping[byte] = self.cmap[code]
+                sub.cmap = mapping
+                if sub.format == 0:
+                    kept.append(sub)
+        for platform, encoding in ((0, 3), (3, 1)):
+            sub = cmap_format_4(4)
+            sub.platformID, sub.platEncID, sub.language = platform, encoding, 0
+            sub.cmap = {c: g for c, g in self.cmap.items() if c <= 0xFFFF}
+            kept.append(sub)
+        table.tables = sorted(kept, key=lambda t: (t.platformID, t.platEncID))
+
+    def finish_metrics(self):
+        """Room for stacked accents without moving a single line of existing text.
+
+        hhea (macOS) keeps its values. The typo set takes over the old Windows
+        line height and USE_TYPO_METRICS says so, which frees the win set, the
+        clipping box on Windows, to grow around the tallest and deepest glyph.
+        """
+        font = self.font
+        os2, hhea = font["OS/2"], font["hhea"]
+        glyphs = font.getGlyphSet()
+        from fontTools.pens.boundsPen import ControlBoundsPen
+        high = low = 0
+        for name in font.getGlyphOrder():
+            pen = ControlBoundsPen(glyphs)
+            glyphs[name].draw(pen)
+            if pen.bounds:
+                low, high = min(low, pen.bounds[1]), max(high, pen.bounds[3])
+        if hhea.ascent == 0 and hhea.descent == 0:
+            hhea.ascent, hhea.descent, hhea.lineGap = os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap
+        if not os2.fsSelection & (1 << 7):
+            os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = os2.usWinAscent, -os2.usWinDescent, 0
+        os2.version = max(os2.version, 4)
+        os2.fsSelection |= 1 << 7
+        os2.usWinAscent = max(os2.usWinAscent, int(high) + 1)
+        os2.usWinDescent = max(os2.usWinDescent, int(-low) + 1)
+        for attribute, value in (("sxHeight", 0), ("sCapHeight", 0), ("usDefaultChar", 0), ("usBreakChar", 32), ("usMaxContext", 3)):
+            if not hasattr(os2, attribute):
+                setattr(os2, attribute, value)
+        os2.usMaxContext = max(os2.usMaxContext, 4)
+        os2.recalcAvgCharWidth(font)
+        os2.recalcUnicodeRanges(font)
+        os2.recalcCodePageRanges(font)
+
+    def finish_names(self):
+        font = self.font
+        names = font["name"]
+        for platform, encoding, language in {(n.platformID, n.platEncID, n.langID) for n in names.names if n.nameID == 1}:
+            description = names.getName(10, platform, encoding, language)
+            text = f"{description.toUnicode().rstrip()} " if description else ""
+            names.setName(f"Version {VERSION}", 5, platform, encoding, language)
+            names.setName(text + CREDIT, 10, platform, encoding, language)
+            names.setName("Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)", 13, platform, encoding, language)
+            names.setName("https://creativecommons.org/licenses/by-sa/4.0/", 14, platform, encoding, language)
+        font["head"].fontRevision = float(VERSION)
+
+    def save(self, target):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if self.cff:
+            cffsubr.subroutinize(self.font, keep_glyph_names=True)
+        self.font.save(target)
