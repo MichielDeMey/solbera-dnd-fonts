@@ -150,6 +150,7 @@ class Composer:
         path, advance = letter.path, letter.advance
         at = dict(letter.anchors)
         height = case.H - case.b
+        drawn = bool(self.source.config.bold)
         marks = sorted(marks, key=lambda m: (m not in ATTACHED))
         previous = None
         for mark in marks:
@@ -177,6 +178,8 @@ class Composer:
                 continue
             if mark == M.CEDILLA:
                 x, y = at["bottom"]
+                if drawn and base in "Hh":  # hangs between the feet, touching neither
+                    y -= 0.08 * height
                 path = join(path, move(shape, x, y))
                 at["bottom"] = (x, path.bounds[1])
                 continue
@@ -195,7 +198,9 @@ class Composer:
             if previous and previous[0] == M.CIRCUMFLEX and mark in ASIDE and case.style != "wedge":
                 placed = self.beside(previous[1], scale(shape, 0.88))
             elif previous and previous[0] == M.BREVE and mark in ASIDE:
-                placed = move(scale(shape, 0.88), x, previous[1].bounds[3] - 0.30 * table["high"] - table["gap"] * 0.88)
+                # in the bowl of the breve; a Bold needs it smaller and higher to stay clear
+                size, lift = (0.8, 0.09 * height) if drawn else (0.88, 0)
+                placed = move(scale(shape, size), x, previous[1].bounds[3] - 0.30 * table["high"] - table["gap"] * size + lift)
             else:
                 placed = move(shape, x, y)
                 if previous:

@@ -29,6 +29,8 @@ class FontConfig:
     # a weight nobody drew: draw it from `source` first (OpenType outlines only)
     source: str = ""
     bold: Weight | None = None
+    # letters that are rebuilt, but whose accents are the ones to rebuild with
+    donors: str = ""
 
     @property
     def upstream(self):
@@ -63,8 +65,9 @@ FONTS = (
         "Mr Eaves/Mr Eaves Small Caps Bold.otf",
         source="Mr Eaves/Mr Eaves Small Caps.otf",
         bold=MR_EAVES_BOLD,
-        # accents get their weight from the bold letters, not from the regular's accents
+        # accented letters are put together from the bold letters and accents
         **{**MR_EAVES, "rebuild": MR_EAVES["rebuild"] + ACCENTED},
+        donors="".join(c for c in ACCENTED if c not in MR_EAVES["rebuild"]),
     ),
     FontConfig("Nodesto Caps Condensed/Nodesto Caps Condensed.otf", "smallcaps", style="wedge"),
     FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé"),

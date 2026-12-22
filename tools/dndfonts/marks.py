@@ -21,7 +21,7 @@ def _single(path, wanted):
 
 
 def _above(source, char, height):
-    if not source.has(char):
+    if not (source.has(char) or char in source.donors):
         return None
     return _single(source.path(char), lambda b: b[1] > 0.96 * height)
 
@@ -120,6 +120,9 @@ def build_marks(source, case):
     dot0 = move(dot, 0, -center(dot)[1])  # centred on the origin
     dh = dot0.bounds[3]
 
+    # The heavier strokes of a drawn Bold eat the white between a round mark and its
+    # letter, so there the breve is slimmer and both sit a little higher
+    drawn = bool(source.config.bold)
     if RING not in m:
         r, t = max(0.17 * u, 0.5 * high), max(light, 0.42 * heavy if style != "wedge" else 0.6 * heavy)
         if ink or style == "wedge":
@@ -130,6 +133,8 @@ def build_marks(source, case):
         hole = ellipse(0, cy, r - t)
         hole.reverse()
         m[RING] = combine(ring, hole)
+    if drawn:
+        m[RING] = move(m[RING], 0, 0.022 * H)
 
     # Level marks
     tw = {"serif": 0.75, "wedge": 0.75, "sans": 0.85, "ink": 0.8, "ornate": 0.55}[style] * heavy
@@ -144,7 +149,9 @@ def build_marks(source, case):
 
     m[MACRON] = dash(my)
     m[OVERLINE] = dash(my, 0.42 * u)
-    m[BREVE] = _centred(line("M -.27 1 C -.25 .3 -.12 .12 0 .12 C .12 .12 .25 .3 .27 1", Nib(light * 1.1, heavy * 0.85, cap), [0.7, 1.1, 0.7], h=0.9))
+    m[BREVE] = _centred(line("M -.27 1 C -.25 .3 -.12 .12 0 .12 C .12 .12 .25 .3 .27 1", Nib(light * 1.1, heavy * (0.68 if drawn else 0.85), cap), [0.7, 1.1, 0.7], h=0.9))
+    if drawn:
+        m[BREVE] = move(m[BREVE], 0, 0.016 * H)
     m[0x311] = flip(m[BREVE])  # inverted breve
     m[0x30D] = _centred(line("M 0 .05 L 0 1", even))
     m[0x30E] = combine(move(m[0x30D], -0.11 * u - even.thick * 0.3), move(m[0x30D], 0.11 * u + even.thick * 0.3))

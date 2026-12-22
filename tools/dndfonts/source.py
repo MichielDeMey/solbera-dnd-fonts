@@ -21,6 +21,7 @@ class Source:
         for char, other in config.remap.items():
             self.cmap[ord(char)] = self.font.getBestCmap()[ord(other)]
         self.good = {chr(c) for c in self.cmap} - set(config.rebuild)
+        self.donors = set(config.donors) & {chr(c) for c in self.cmap}
         self._paths = {}
 
     def has(self, char):

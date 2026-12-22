@@ -9,6 +9,7 @@
    advance width and outline, unless tools/dndfonts/config.py lists it as wrong.
    A Bold drawn from the regular has the same heights and the same number of parts and
    counters, more weight, and advance widths that are all wider by the same amount.
+   Its marks keep clear of the letter and of each other.
 3. Kerning: upstream pairs are unchanged and accented letters kern like plain ones.
 4. Outlines: no new letter, figure or sign is missing or empty, and all marks
    have zero width.
@@ -17,9 +18,11 @@
 """
 
 import logging
+import math
 import sys
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
+from itertools import combinations
 from pathlib import Path
 
 import cffsubr
@@ -32,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 from dndfonts import charset as C  # noqa: E402
+from dndfonts.bold import at, curves  # noqa: E402
 from dndfonts.config import FONTS  # noqa: E402
 from dndfonts.geometry import glyph_path, union  # noqa: E402
 
@@ -122,6 +126,21 @@ def badly_drawn(bold, regular, names):
     return out
 
 
+def crowded(bold, cmap, white=20):
+    """Accented letters of a drawn Bold whose marks nearly touch the letter or each other."""
+    out = []
+    for code, name in cmap.items():
+        if unicodedata.combining(chr(code)) or len(unicodedata.normalize("NFD", chr(code))) < 2:
+            continue
+        parts = [[at(curve, i / 12) for curve, _ in c for i in range(12)] for c in curves(union(glyph_path(bold, name)))]
+        boxes = [(min(x), min(y), -max(x), -max(y)) for x, y in (zip(*part) for part in parts)]
+        # counters lie inside another part
+        solid = [p for p, a in zip(parts, boxes) if not any(a != b and all(v >= w for v, w in zip(a, b)) for b in boxes)]
+        if any(math.dist(p, q) < white for a, b in combinations(solid, 2) for p in a for q in b):
+            out.append(chr(code))
+    return out
+
+
 def unhinted(font):
     """Glyphs with an outline and no hints."""
     if "glyf" in font:
@@ -179,6 +198,7 @@ def check(config):
     if config.bold:
         drawn = {name for code, name in old_map.items() if chr(code) not in changed}
         problems += [f"{name} is badly drawn" for name in badly_drawn(new_glyphs, old_glyphs, sorted(drawn))]
+        problems += [f"the marks of {char} are too close" for char in crowded(new_glyphs, new_map)]
 
     # Kerning: pairs from upstream survive, and accented letters inherit them
     before = hb.Font(hb.Face(hb.Blob.from_file_path(str(ROOT / "sources" / config.upstream))))
