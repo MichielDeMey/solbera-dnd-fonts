@@ -15,7 +15,7 @@ This fork extends all 23 fonts from 56-190 characters to about 1,090, so that th
 - Language forms: comma-below `ș ț` in Romanian text, `i` with its dot in Turkish and Azerbaijani small caps, `l·l` in Catalan, the real cedilla in Marshallese. Where an app does not pass on the language, stylistic set 1 (`ss01`) turns on the dotted small-cap `i`.
 - Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
 - Accented letters kern like the plain letter, in the fonts that have kerning.
-- Hinting for every glyph, old and new, so small text is sharper on Windows and Linux. None of the original fonts had any. macOS ignores hinting.
+- Hinting for old and new characters, for sharper small text. None of the original fonts had any. In FreeType (Linux, Android), edges at 11-26 px measure 1% to 22% sharper on average, depending on the font, though a few fonts lose about 2% at some sizes. Not tried on Windows; macOS ignores hinting.
 
 **Fixed**
 
