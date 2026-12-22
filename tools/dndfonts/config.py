@@ -22,9 +22,19 @@ class FontConfig:
     # TrueType only: pixel sizes ttfautohint tunes for. One size keeps the file small
     # and is as sharp, but the ornate capitals need the whole range to be hinted at all.
     hint_sizes: tuple = (12, 12)
+    # A weight nobody drew: build `source` instead, then widen every stroke by this
+    # many units (OpenType outlines only).
+    source: str = ""
+    embolden: int = 0
+
+    @property
+    def upstream(self):
+        """The file in sources/ this font is made from."""
+        return self.source or self.path
 
 
 ACCENTED_CAPS = "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ"
+MR_EAVES = {"kind": "smallcaps", "style": "serif", "rebuild": "ÁÂÄÅÇÈÉÊËÍÎÏÑÒÓÔÖØÜß|", "remap": {"Þ": "þ", "þ": "Þ"}}
 
 FONTS = (
     FontConfig("Bookinsanity/Bookinsanity.otf", "mixed", style="serif"),
@@ -39,13 +49,8 @@ FONTS = (
     FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126),
     FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps"),
     FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126),
-    FontConfig(
-        "Mr Eaves/Mr Eaves Small Caps.otf",
-        "smallcaps",
-        style="serif",
-        rebuild="ÁÂÄÅÇÈÉÊËÍÎÏÑÒÓÔÖØÜß|",
-        remap={"Þ": "þ", "þ": "Þ"},
-    ),
+    FontConfig("Mr Eaves/Mr Eaves Small Caps.otf", **MR_EAVES),
+    FontConfig("Mr Eaves/Mr Eaves Small Caps Bold.otf", source="Mr Eaves/Mr Eaves Small Caps.otf", embolden=32, **MR_EAVES),
     FontConfig("Nodesto Caps Condensed/Nodesto Caps Condensed.otf", "smallcaps", style="wedge"),
     FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé"),
     FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold.otf", "smallcaps", style="wedge", rebuild="ÈÉèé"),

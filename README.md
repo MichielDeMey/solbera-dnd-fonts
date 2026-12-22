@@ -4,7 +4,7 @@
 
 ## Extended Latin fork
 
-This fork extends all 23 fonts from 56-190 characters to about 1,090, so that they can set every Latin-script language. `tools/check.py` shapes the alphabets of the 894 Latin-script languages that have one listed in Google Fonts' [language database](https://github.com/googlefonts/lang); all of them pass in every font. Upstream, the same alphabets were complete for 129 to 191 languages, depending on the font.
+This fork extends all 23 original fonts from 56-190 characters to about 1,090, so that they can set every Latin-script language. `tools/check.py` shapes the alphabets of the 894 Latin-script languages that have one listed in Google Fonts' [language database](https://github.com/googlefonts/lang); all of them pass in every font. Upstream, the same alphabets were complete for 129 to 191 languages, depending on the font.
 
 **Added**
 
@@ -15,6 +15,7 @@ This fork extends all 23 fonts from 56-190 characters to about 1,090, so that th
 - Language forms: comma-below `ș ț` in Romanian text, `i` with its dot in Turkish and Azerbaijani small caps, `l·l` in Catalan, the real cedilla in Marshallese. Where an app does not pass on the language, stylistic set 1 (`ss01`) turns on the dotted small-cap `i`.
 - Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
 - Accented letters kern like the plain letter, in the fonts that have kerning.
+- A Bold for Mr Eaves, which had none. It is made from the regular by widening every stroke 32 units, not drawn by hand.
 - Hinting for old and new characters, for sharper small text. None of the original fonts had any. In FreeType (Linux, Android), edges at 11-26 px measure 1% to 22% sharper on average, depending on the font, though a few fonts lose about 2% at some sizes. Not tried on Windows; macOS ignores hinting.
 
 **Fixed**
@@ -44,7 +45,7 @@ python tools/build.py
 python tools/check.py
 ```
 
-Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, and per-font settings in `config.py`.
+Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the Mr Eaves Bold in `embolden.py`, and per-font settings in `config.py`.
 
 ## Origin
 

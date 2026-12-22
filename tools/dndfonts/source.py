@@ -12,7 +12,7 @@ from .marks import build_marks
 class Source:
     def __init__(self, root, config):
         self.config = config
-        self.font = TTFont(root / config.path, recalcTimestamp=False)
+        self.font = TTFont(root / config.upstream, recalcTimestamp=False)
         self.glyphs = self.font.getGlyphSet()
         self.cmap = dict(self.font.getBestCmap())
         for char, other in config.remap.items():

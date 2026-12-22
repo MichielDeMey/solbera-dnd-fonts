@@ -166,7 +166,8 @@ class Writer:
         target.parent.mkdir(parents=True, exist_ok=True)
         cases = self.source.cap, self.source.small
         if self.cff:
-            font = hint_cff(self.font, ([c.T for c in cases], [c.S for c in cases]))
+            wider = self.source.config.embolden
+            font = hint_cff(self.font, ([c.T + wider for c in cases], [c.S + wider for c in cases]))
             cffsubr.subroutinize(font, keep_glyph_names=True)
         else:
             font = hint_truetype(self.font, self.source.config.hint_sizes)
