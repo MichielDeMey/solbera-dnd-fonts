@@ -28,7 +28,7 @@ def build_font(sources, config, target):
         else:
             letters[char] = glyph
     signs = {}
-    wanted = [*C.ASCII_SYMBOLS, *C.SYMBOLS, *C.MODIFIERS, *C.RAISED, *C.SUPERIORS, *C.INFERIORS, *C.FRACTIONS]
+    wanted = [*C.FIGURES, *C.ASCII_SYMBOLS, *C.SYMBOLS, *C.MODIFIERS, *C.RAISED, *C.SUPERIORS, *C.INFERIORS, *C.FRACTIONS]
     for char in wanted:
         if source.has(char):
             continue

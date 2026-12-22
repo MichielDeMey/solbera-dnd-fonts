@@ -1,10 +1,10 @@
 """Punctuation, modifier letters, currency and figures.
 
-Only missing symbols are built; a recipe that needs a donor the font does not
-have (the drop-cap faces carry no figures or punctuation) returns None.
+Only missing symbols are built. The drop-cap faces have no figures or punctuation
+of their own; theirs are drawn in ornate.py.
 """
 
-from . import charset as C, marks as M
+from . import charset as C, marks as M, ornate
 from .geometry import (
     Nib, affine, center, clip, combine, ellipse, fit, mirror, move, parse, polygon, rect, scale,
     stroke, subtract, turn, union,
@@ -51,10 +51,13 @@ class Symbols:
         return union(*out)
 
     def width(self):
-        return self.s.advance("0") if self.s.has("0") else 0.72 * self.h
+        return self.g("0")[1]
 
     # -- entry --
     def build(self, char):
+        if self.drop and (char in ornate.FIGURES or char in ornate.SIGNS):
+            recipe = ornate.FIGURES.get(char) or ornate.SIGNS[char]
+            return self.seat(ornate.draw(recipe, self.k), 0.06 * self.h)
         if char in C.RAISED:
             return self.raised(C.RAISED[char], 0.4)
         if char in C.SUPERIORS:
@@ -71,7 +74,11 @@ class Symbols:
         return method(self) if method else None
 
     def raised(self, letter, at, size=0.6):
-        found = self.g(letter)
+        if self.drop and letter in ornate.FIGURES:
+            # hairlines would vanish at this size
+            found = self.seat(ornate.draw(ornate.FIGURES[letter], self.k, plain=True), 0.06 * self.h)
+        else:
+            found = self.g(letter)
         if not found:
             return None
         path, advance = found
@@ -209,8 +216,6 @@ class Symbols:
         return self.seat(union(*path))
 
     def permille(self):
-        if not self.s.has("%"):
-            return None
         path, w = self.g("%")
         # the lower right ring of the percent sign, once more
         from .geometry import contours
@@ -293,9 +298,19 @@ class Symbols:
 
     def colon(self, char="꞉"):
         d = self.dot(0.95)
-        H = self.s.small.H
+        H = self.dot_line()
         r = d.bounds[3]
         return self.seat(combine(move(d, 0, r), move(d, 0, H - r)))
+
+    def dot_line(self):
+        """Top of the upper dot of a colon."""
+        full = self.drop and self.s.small.kind != "lc"
+        return self.k.y(0.55) if full else self.s.small.H
+
+    def semicolon(self):
+        d, c = self.dot(0.95), self.comma()
+        c = move(c, 0, self.k.b + 0.12 * self.h - c.bounds[3])
+        return self.seat(combine(c, move(d, center(c)[0], self.dot_line() - d.bounds[3])))
 
     def length_mark(self, half=False):
         H, w, a = self.s.small.H, 0.09 * self.h + 0.3 * self.k.S, 0.3 * self.s.small.H
@@ -414,7 +429,7 @@ SPACING = {
 
 SIMPLE = {
     "!": Symbols.exclaim, "?": Symbols.question, "¡": lambda s: s.turned_mark("!"), "¿": lambda s: s.turned_mark("?"),
-    ".": Symbols.period, ",": lambda s: s.quote(low=True), "-": lambda s: s.dash(0.26 * s.h, 0.06 * s.h),
+    ".": Symbols.period, ";": lambda s: s.semicolon(), ",": lambda s: s.quote(low=True), "-": lambda s: s.dash(0.26 * s.h, 0.06 * s.h),
     "'": Symbols.straight_quote, '"': lambda s: s.straight_quote(True), ":": Symbols.colon,
     "’": Symbols.quote, "ʼ": Symbols.quote, "‘": lambda s: s.quote(turned=True), "ʻ": lambda s: s.quote(turned=True),
     "‛": lambda s: s.quote(reverse=True), "ʽ": lambda s: s.quote(reverse=True), "‚": lambda s: s.quote(low=True),

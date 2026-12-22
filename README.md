@@ -4,7 +4,7 @@
 
 ## Extended Latin fork
 
-This fork extends all 23 fonts from 56-190 characters to about 1,050-1,095, so that they can set every Latin-script language. `tools/check.py` shapes the alphabets of the 894 Latin-script languages that have one listed in Google Fonts' [language database](https://github.com/googlefonts/lang); all of them pass in every font. Upstream, the same alphabets were complete for 129 to 191 languages, depending on the font.
+This fork extends all 23 fonts from 56-190 characters to about 1,090, so that they can set every Latin-script language. `tools/check.py` shapes the alphabets of the 894 Latin-script languages that have one listed in Google Fonts' [language database](https://github.com/googlefonts/lang); all of them pass in every font. Upstream, the same alphabets were complete for 129 to 191 languages, depending on the font.
 
 **Added**
 
@@ -13,7 +13,9 @@ This fork extends all 23 fonts from 56-190 characters to about 1,050-1,095, so t
 - Combining marks with anchors, so letters without a precomposed form also work: `ẹ́ ɔ̃ ɛ̀ m̃ n̓ Ė́`.
 - Modifier letters, quotation marks, guillemets, `¡ ¿ § № ª º`, currency signs, fractions, superscripts, and the ASCII signs some fonts lacked.
 - Language forms: comma-below `ș ț` in Romanian text, `i` with its dot in Turkish and Azerbaijani small caps, `l·l` in Catalan, the real cedilla in Marshallese. Where an app does not pass on the language, stylistic set 1 (`ss01`) turns on the dotted small-cap `i`.
+- Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
 - Accented letters kern like the plain letter, in the fonts that have kerning.
+- Hinting for every glyph, old and new, so small text is sharper on Windows and Linux. None of the original fonts had any. macOS ignores hinting.
 
 **Fixed**
 
@@ -29,9 +31,6 @@ File names, family names, and the shape and width of every character not listed 
 
 **Limits**
 
-- The two drop-cap fonts still have no figures and lack a few signs (`% & ( ) * ;`).
-- Letters without a relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ` and a few more) are drawn plainly in the drop-cap fonts, without ornament.
-- New glyphs are not hinted.
 - The shapes are generated and were checked by eye and by script, not by native readers of each language. Corrections are welcome.
 
 **Building**
@@ -45,7 +44,7 @@ python tools/build.py
 python tools/check.py
 ```
 
-Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, and per-font settings in `config.py`.
+Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, and per-font settings in `config.py`.
 
 ## Origin
 

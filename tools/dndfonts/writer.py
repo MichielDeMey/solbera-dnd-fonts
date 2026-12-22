@@ -7,8 +7,17 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._c_m_a_p import cmap_format_4
 
-VERSION = "2.000"
+from .geometry import combine, contours
+from .hint import hint_cff, hint_truetype
+
+VERSION = "2.100"
 CREDIT = "Extended Latin: all Latin-script languages (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
+
+
+def without_specks(path):
+    """Drop slivers left by the boolean work; rounding would collapse them."""
+    kept = [c for c in contours(path) if min(c.bounds[2] - c.bounds[0], c.bounds[3] - c.bounds[1]) > 1.5 and abs(c.area) > 6]
+    return path if len(kept) == len(contours(path)) else combine(*kept)
 
 
 class Writer:
@@ -40,6 +49,7 @@ class Writer:
     def add(self, name, path, advance, code=None):
         """Add or replace a glyph. `path` is in final (slanted) coordinates."""
         advance = round(advance)
+        path = without_specks(path)
         fresh = name not in self.names
         if self.cff:
             pen = T2CharStringPen(advance - self.private.nominalWidthX, None, roundTolerance=0.5)
@@ -154,6 +164,10 @@ class Writer:
 
     def save(self, target):
         target.parent.mkdir(parents=True, exist_ok=True)
+        cases = self.source.cap, self.source.small
         if self.cff:
-            cffsubr.subroutinize(self.font, keep_glyph_names=True)
-        self.font.save(target)
+            font = hint_cff(self.font, ([c.T for c in cases], [c.S for c in cases]))
+            cffsubr.subroutinize(font, keep_glyph_names=True)
+        else:
+            font = hint_truetype(self.font, self.source.config.hint_sizes)
+        font.save(target)

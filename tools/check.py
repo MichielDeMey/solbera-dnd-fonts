@@ -8,7 +8,10 @@
 2. Upstream: every character the original font had still exists, with the same
    advance width and outline, unless tools/dndfonts/config.py lists it as wrong.
 3. Kerning: upstream pairs are unchanged and accented letters kern like plain ones.
-4. Outlines: no new letter is empty, and all marks have zero width.
+4. Outlines: no new letter, figure or sign is missing or empty, and all marks
+   have zero width.
+5. Hinting: every glyph with an outline carries hints, unless it has no straight or
+   level part to hint; those few must stay under 3% of the font.
 """
 
 import logging
@@ -17,6 +20,7 @@ import unicodedata
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import cffsubr
 import uharfbuzz as hb
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
@@ -98,6 +102,22 @@ def same_outline(a, b, tolerance=0.1):
     return all(abs(p[i] - q[i]) <= tolerance for (_, ps), (_, qs) in zip(a, b) for p, q in zip(ps, qs) if p and q for i in (0, 1))
 
 
+def unhinted(font):
+    """Glyphs with an outline and no hints."""
+    if "glyf" in font:
+        glyf = font["glyf"]
+        return [n for n in font.getGlyphOrder() if glyf[n].numberOfContours > 0 and not glyf[n].program.getBytecode()]
+    cffsubr.desubroutinize(font)
+    strings = font["CFF "].cff.topDictIndex[0].CharStrings
+    out = []
+    for name in font.getGlyphOrder():
+        strings[name].decompile()
+        program = strings[name].program
+        if any(op in program for op in ("rmoveto", "hmoveto", "vmoveto")) and not any(op in program for op in ("hstem", "vstem", "hstemhm", "vstemhm")):
+            out.append(name)
+    return out
+
+
 def check(config):
     logging.getLogger("fontTools").setLevel(logging.ERROR)
     path = ROOT / config.path
@@ -146,12 +166,15 @@ def check(config):
         if a != b and not set(accented) & changed:
             problems.append(f"{accented} kerned {b}, {plain} kerned {a}")
 
-    for char in C.LETTERS:
+    for char in [*C.LETTERS, *C.FIGURES, *C.ASCII_SYMBOLS, *C.SYMBOLS, *C.SUPERIORS, *C.INFERIORS, *C.FRACTIONS]:
         if ord(char) not in new_map:
             problems.append(f"missing {char} U+{ord(char):04X}")
         elif not outline(new_glyphs, new_map[ord(char)]):
             problems.append(f"empty {char} U+{ord(char):04X}")
     problems += [f"{m} is not zero-width" for m in marks if built["hmtx"][m][0]]
+    bare = unhinted(built)
+    if len(bare) > 0.03 * len(order):
+        problems.append(f"{len(bare)} glyphs without hints: {' '.join(bare[:8])}")
     return config.path, len(new_map), len(ALPHABETS) - len(failed), failed, problems
 
 

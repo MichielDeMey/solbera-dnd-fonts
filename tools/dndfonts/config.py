@@ -19,6 +19,9 @@ class FontConfig:
     rebuild: str = ""
     # upstream characters mapped onto the glyph of another character
     remap: dict = field(default_factory=dict)
+    # TrueType only: pixel sizes ttfautohint tunes for. One size keeps the file small
+    # and is as sharp, but the ornate capitals need the whole range to be hinted at all.
+    hint_sizes: tuple = (12, 12)
 
 
 ACCENTED_CAPS = "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ"
@@ -51,6 +54,6 @@ FONTS = (
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Italic.otf", "smallcaps", slant=0.2126, style="ink"),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Bold.otf", "smallcaps", style="ink"),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Bold Italic.otf", "smallcaps", slant=0.2126, style="ink"),
-    FontConfig("Solbera Imitation/Solbera Imitation.otf", "dropcaps", style="ornate", weights={"cap": (175, 40), "sc": (175, 40)}),
+    FontConfig("Solbera Imitation/Solbera Imitation.otf", "dropcaps", style="ornate", weights={"cap": (175, 40), "sc": (175, 40)}, hint_sizes=(8, 60)),
     FontConfig("Dungeon Drop Case/Dungeon Drop Case.otf", "mixed", style="ornate", weights={"cap": (92, 18), "lc": (66, 16)}, rebuild=ACCENTED_CAPS + ACCENTED_CAPS.lower() + "ÿß"),
 )

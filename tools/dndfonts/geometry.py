@@ -198,7 +198,7 @@ def ink_band(path, y0, y1):
 
 # --- the pen -----------------------------------------------------------------
 
-_TOKEN = re.compile(r"[MLC]|-?\d*\.?\d+")
+_TOKEN = re.compile(r"[MLC]|-?\d*\.?\d+(?:e-?\d+)?")
 
 
 def parse(spec):
@@ -246,13 +246,15 @@ def stroke(segments, nib, profile=None, caps=None, ball_end=0, pieces=4):
     """Expand a centre line into an outline.
 
     `profile` scales the nib along the stroke: a list of factors spread evenly
-    from start to end. `caps` is a (start, end) pair of "butt" or "round".
+    from start to end, or a function of the position 0-1. `caps` is a (start, end) pair of "butt" or "round".
     `ball_end` puts a round terminal of that diameter on the end of the stroke.
     """
     profile = profile or [1, 1]
     total = len(segments)
 
     def factor(u):
+        if callable(profile):
+            return profile(min(max(u, 0), 1))
         x = min(max(u, 0), 1) * (len(profile) - 1)
         i = min(int(x), len(profile) - 2)
         t = x - i

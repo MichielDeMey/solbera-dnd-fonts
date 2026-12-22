@@ -40,6 +40,7 @@ RAISED = dict(zip("ªºʰʲʳʷʸˡˢˣⁱⁿᵃᵇᵈᵉᵊᵋᵍᵏᵐᵑᵒ�
 MODIFIERS = list("ʹʺʻʼʽʾʿˆˇˈˉˊˋˌːˑ˖˗˘˙˚˛˜˝ˮ˥˦˧˨˩꞉꞊Ꞌꞌǀǁǂǃʘ")
 
 ASCII_SYMBOLS = list("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
+FIGURES = list("0123456789")  # only the drop-cap faces lack them
 SYMBOLS = list("¡¢£¤¥¦§¨©«¬®¯°±´¶·¸»¿×÷–—―‖‘’‚‛“”„‟†‡•…‰′″‹›⁄−€™∕‐‑‧⁊⸗₣₤₦₧₫₱₺₽№ℓ◌")
 SUPERIORS = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789"))
 INFERIORS = dict(zip("₀₁₂₃₄₅₆₇₈₉", "0123456789"))

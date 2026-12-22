@@ -5,6 +5,7 @@ and small capitals, `LOWER` true lowercase. Shapes are derived from the face's o
 letters wherever a donor exists; the rest is drawn with the face's stem weights.
 """
 
+from . import ornate
 from .geometry import (
     Nib, affine, clip, combine, contours, ellipse, fit, ink_band, mirror, move, parse, polygon,
     rect, scale, spans, stroke, subtract, turn, union,
@@ -683,6 +684,8 @@ def _(k):
 
 @caps("Ɥ")
 def _(k):
+    if k.style == "ornate":
+        return turned(k, "H")
     path = k.g("U")
     x0, x1 = k.stem(path, 0.5, -1)
     c = (x0 + x1) / 2
@@ -792,7 +795,10 @@ def _(k):
     x0, x1 = k.stem(path)
     if k.style in ("serif", "wedge"):
         path = subtract(path, rect(-1e4, -1e4, x0, k.y(0.1)))
-    return union(path, k.post((x0 + x1) / 2, k.b - 0.25 * (k.H - k.b), k.y(0.3))), k.w("B")
+    x, low = (x0 + x1) / 2, k.b - 0.25 * (k.H - k.b)
+    if k.style == "ornate":
+        return union(path, polygon([(x0, k.y(0.3)), (x1, k.y(0.3)), (x1, low + k.S), (x, low), (x0, low + k.S)])), k.w("B")
+    return union(path, k.post(x, low, k.y(0.3))), k.w("B")
 
 
 @caps("Ꭓ", "Χ")
@@ -1541,5 +1547,8 @@ def build(case, char):
     if case.kind == "lc":
         recipe = LOWER.get(char)
     else:
-        recipe = CAPS.get(char) if case.kind == "cap" else CAPS.get(SMALL_FORM.get(char, char.upper()))
+        form = char if case.kind == "cap" else SMALL_FORM.get(char, char.upper())
+        if case.style == "ornate" and form in ornate.CAPITALS:
+            return case.seat(ornate.draw(ornate.CAPITALS[form], case), 0.6 * case.sb)
+        recipe = CAPS.get(form)
     return recipe(case) if recipe else None

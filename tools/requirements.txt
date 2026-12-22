@@ -1,6 +1,8 @@
 fonttools==4.69.1
 skia-pathops==0.9.2
 cffsubr==0.4.0
+afdko==5.0.1
+ttfautohint-py==0.6.1
 # tools/check.py only
 uharfbuzz==0.57.0
 gflanguages==0.7.12
