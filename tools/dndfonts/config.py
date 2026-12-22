@@ -1,6 +1,10 @@
 """Per-font settings. Everything not listed here is measured from the outlines."""
 
 from dataclasses import dataclass, field
+from unicodedata import decomposition
+
+from . import redrawn
+from .bold import Weight
 
 
 @dataclass(frozen=True)
@@ -22,10 +26,9 @@ class FontConfig:
     # TrueType only: pixel sizes ttfautohint tunes for. One size keeps the file small
     # and is as sharp, but the ornate capitals need the whole range to be hinted at all.
     hint_sizes: tuple = (12, 12)
-    # A weight nobody drew: build `source` instead, then widen every stroke by this
-    # many units (OpenType outlines only).
+    # a weight nobody drew: draw it from `source` first (OpenType outlines only)
     source: str = ""
-    embolden: int = 0
+    bold: Weight | None = None
 
     @property
     def upstream(self):
@@ -35,6 +38,12 @@ class FontConfig:
 
 ACCENTED_CAPS = "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ"
 MR_EAVES = {"kind": "smallcaps", "style": "serif", "rebuild": "ÁÂÄÅÇÈÉÊËÍÎÏÑÒÓÔÖØÜß|", "remap": {"Þ": "þ", "þ": "Þ"}}
+# Stems (80 units in the capitals, 71 in the small ones) gain half their weight,
+# hairlines (37) a third. Bookinsanity, whose Bold was drawn, does much the same.
+MR_EAVES_BOLD = Weight(
+    ((15, 7), (37, 13), (55, 22), (71, 36), (80, 43), (100, 46), (125, 34), (170, 30)), redrawn=redrawn.MR_EAVES_BOLD
+)
+ACCENTED = "".join(c for c in map(chr, range(0xC0, 0x180)) if decomposition(c))
 
 FONTS = (
     FontConfig("Bookinsanity/Bookinsanity.otf", "mixed", style="serif"),
@@ -50,7 +59,13 @@ FONTS = (
     FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps"),
     FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126),
     FontConfig("Mr Eaves/Mr Eaves Small Caps.otf", **MR_EAVES),
-    FontConfig("Mr Eaves/Mr Eaves Small Caps Bold.otf", source="Mr Eaves/Mr Eaves Small Caps.otf", embolden=32, **MR_EAVES),
+    FontConfig(
+        "Mr Eaves/Mr Eaves Small Caps Bold.otf",
+        source="Mr Eaves/Mr Eaves Small Caps.otf",
+        bold=MR_EAVES_BOLD,
+        # accents get their weight from the bold letters, not from the regular's accents
+        **{**MR_EAVES, "rebuild": MR_EAVES["rebuild"] + ACCENTED},
+    ),
     FontConfig("Nodesto Caps Condensed/Nodesto Caps Condensed.otf", "smallcaps", style="wedge"),
     FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé"),
     FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold.otf", "smallcaps", style="wedge", rebuild="ÈÉèé"),

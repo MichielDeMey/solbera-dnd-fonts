@@ -15,7 +15,7 @@ This fork extends all 23 original fonts from 56-190 characters to about 1,090, s
 - Language forms: comma-below `ș ț` in Romanian text, `i` with its dot in Turkish and Azerbaijani small caps, `l·l` in Catalan, the real cedilla in Marshallese. Where an app does not pass on the language, stylistic set 1 (`ss01`) turns on the dotted small-cap `i`.
 - Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
 - Accented letters kern like the plain letter, in the fonts that have kerning.
-- A Bold for Mr Eaves, which had none. It is made from the regular by widening every stroke 32 units, not drawn by hand.
+- A Bold for Mr Eaves, which had none. It is drawn from the regular by a script that gives each stroke its own weight (stems gain half, hairlines a third, heights stay), with the curves that still looked wrong redrawn by hand.
 - Hinting for old and new characters, for sharper small text. None of the original fonts had any. In FreeType (Linux, Android), edges at 11-26 px measure 1% to 22% sharper on average, depending on the font, though a few fonts lose about 2% at some sizes. Not tried on Windows; macOS ignores hinting.
 
 **Fixed**
@@ -45,7 +45,7 @@ python tools/build.py
 python tools/check.py
 ```
 
-Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the Mr Eaves Bold in `embolden.py`, and per-font settings in `config.py`.
+Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the Mr Eaves Bold in `bold.py` with its hand-drawn parts in `redrawn.py`, and per-font settings in `config.py`.
 
 ## Origin
 

@@ -7,8 +7,8 @@
    mark is really attached to its base (positioned by GPOS, not left floating).
 2. Upstream: every character the original font had still exists, with the same
    advance width and outline, unless tools/dndfonts/config.py lists it as wrong.
-   A weight derived from another is wider by the stroke, and every one of its glyphs
-   holds all of the regular's and no more than the stroke adds.
+   A Bold drawn from the regular has the same heights and the same number of parts and
+   counters, more weight, and advance widths that are all wider by the same amount.
 3. Kerning: upstream pairs are unchanged and accented letters kern like plain ones.
 4. Outlines: no new letter, figure or sign is missing or empty, and all marks
    have zero width.
@@ -24,7 +24,6 @@ from pathlib import Path
 
 import cffsubr
 import uharfbuzz as hb
-from fontTools.pens.perimeterPen import PerimeterPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 from gflanguages import LoadLanguages
@@ -34,7 +33,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from dndfonts import charset as C  # noqa: E402
 from dndfonts.config import FONTS  # noqa: E402
-from dndfonts.geometry import glyph_path, move, subtract, union  # noqa: E402
+from dndfonts.geometry import glyph_path, union  # noqa: E402
 
 # Listed in the database but not letters of the language: circled letters, a
 # Kayah Li sign, the kip symbol and a footnote asterisk.
@@ -106,21 +105,19 @@ def same_outline(a, b, tolerance=0.1):
     return all(abs(p[i] - q[i]) <= tolerance for (_, ps), (_, qs) in zip(a, b) for p, q in zip(ps, qs) if p and q for i in (0, 1))
 
 
-def badly_widened(bold, regular, stroke):
-    """Glyphs of a derived weight that lost a part of the regular or were filled in."""
+def badly_drawn(bold, regular, names):
+    """Glyphs of a drawn Bold that changed height, lost or gained a part, or are hardly or far too heavy."""
     out = []
-    for name in regular.keys():
-        thin, wide = glyph_path(regular, name), union(glyph_path(bold, name))
+    tall = glyph_path(regular, "H").bounds[3]
+    for name in names:
+        thin, thick = glyph_path(regular, name), glyph_path(bold, name)
         if not len(list(thin.segments)):
             continue
-        thin = union(thin)
-        pen = PerimeterPen()
-        thin.draw(pen)
-        lost = subtract(move(thin, stroke / 2), wide)
-        grown = wide.area - thin.area
-        # The stroke adds half its width along the whole edge, and a bit at every corner
-        half, corners = stroke / 2, 8 * len(list(thin.contours))
-        if lost.area > 2 or not 0 < grown < 1.05 * pen.value * half + corners * half**2:
+        thin, thick = union(thin), union(thick)
+        a, b = thin.bounds, thick.bounds
+        sign = a[3] - a[1] < 0.5 * tall
+        moved = not sign and max(abs(a[1] - b[1]), abs(a[3] - b[3])) > 2
+        if moved or len(list(thin.contours)) != len(list(thick.contours)) or not 1.1 < thick.area / thin.area < 2.1:
             out.append(name)
     return out
 
@@ -167,7 +164,8 @@ def check(config):
     new_map, old_map = built.getBestCmap(), old.getBestCmap()
     new_glyphs, old_glyphs = built.getGlyphSet(), old.getGlyphSet()
     changed = set(config.rebuild) | set(config.remap)
-    widen = lambda width: width + config.embolden if width else 0
+    wider = config.bold.wider if config.bold else 0
+    widen = lambda width: width + wider if width else 0
     for code, name in old_map.items():
         if chr(code) in changed:
             continue
@@ -175,18 +173,18 @@ def check(config):
             problems.append(f"lost U+{code:04X}")
         elif new_glyphs[new_map[code]].width != widen(old_glyphs[name].width):
             problems.append(f"width changed U+{code:04X}")
-        elif not config.embolden and not same_outline(outline(new_glyphs, new_map[code]), outline(old_glyphs, name)):
+        elif not config.bold and not same_outline(outline(new_glyphs, new_map[code]), outline(old_glyphs, name)):
             problems.append(f"outline changed U+{code:04X}")
 
-    if config.embolden:
-        regular = TTFont(ROOT / config.source).getGlyphSet()
-        problems += [f"{name} is badly widened" for name in badly_widened(new_glyphs, regular, config.embolden)]
+    if config.bold:
+        drawn = {name for code, name in old_map.items() if chr(code) not in changed}
+        problems += [f"{name} is badly drawn" for name in badly_drawn(new_glyphs, old_glyphs, sorted(drawn))]
 
     # Kerning: pairs from upstream survive, and accented letters inherit them
     before = hb.Font(hb.Face(hb.Blob.from_file_path(str(ROOT / "sources" / config.upstream))))
     advance = lambda f, text: sum(p.x_advance for p in shape(f, text)[1])
     for pair in ("AV", "To", "Ty", "LT", "Yo", "We", "av", "ro", "Pa"):
-        if advance(font, pair) != advance(before, pair) + len(pair) * config.embolden:
+        if advance(font, pair) != advance(before, pair) + len(pair) * wider:
             problems.append(f"kerning changed {pair}")
     for plain, accented in (("AV", "ĂV"), ("To", "Tō"), ("Yo", "Yǒ"), ("LT", "ĻŢ"), ("We", "Wę")):
         a = advance(font, plain) - sum(advance(font, c) for c in plain)

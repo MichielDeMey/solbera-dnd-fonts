@@ -4,6 +4,7 @@ from functools import cached_property
 
 from fontTools.ttLib import TTFont
 
+from .bold import draw_bold
 from .case import Case
 from .geometry import glyph_path, skew
 from .marks import build_marks
@@ -13,6 +14,8 @@ class Source:
     def __init__(self, root, config):
         self.config = config
         self.font = TTFont(root / config.upstream, recalcTimestamp=False)
+        if config.bold:
+            draw_bold(self.font, config.bold)
         self.glyphs = self.font.getGlyphSet()
         self.cmap = dict(self.font.getBestCmap())
         for char, other in config.remap.items():

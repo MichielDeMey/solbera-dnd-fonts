@@ -1,8 +1,8 @@
 """Extend one upstream font to the whole character set."""
 
 from . import charset as C, marks as M
+from .bold import name_bold
 from .compose import Composer
-from .embolden import embolden, name_bold
 from .features import extend_kerning, feature_source, install, mark_class
 from .geometry import Path, move, skew
 from .source import Source
@@ -119,10 +119,7 @@ def build_font(sources, config, target):
     font = writer.font
     install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan))
     extend_kerning(font, inherits)
-    if config.embolden:
-        # The hook of Vietnamese is so small that it would close up
-        hooks = source.small_marks[M.HOOK], source.cap_marks[M.HOOK]
-        embolden(font, config.embolden, hooks)
+    if config.bold:
         name_bold(font)
     writer.finish_metrics()
     writer.finish_names()

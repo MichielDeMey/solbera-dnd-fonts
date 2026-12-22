@@ -233,9 +233,9 @@ def _(k):
 # --- tails, hooks and other added parts ----------------------------------------
 
 
-def strip_foot(k, path, x0, x1, cut):
+def strip_foot(k, path, x0, x1, cut, reach=None):
     """Remove serif and stem below `cut` around an upright, ready for a new tail."""
-    r = {"serif": 1.5, "wedge": 0.8}.get(k.style, 0.12) * k.S
+    r = reach or {"serif": 1.5, "wedge": 0.8}.get(k.style, 0.12) * k.S
     rest = subtract(path, rect(x0 - r, -1e4, x1 + r, cut))
     # serif tips that stuck out past the cut
     return combine(*(c for c in contours(rest) if abs(c.area) > 0.004 * k.H**2))
@@ -292,9 +292,12 @@ def _(k):
     path = k.g("N")
     h = k.H - k.b
     x0, x1 = k.stem(path, 0.2, 0, limit=1.3)
-    if k.style != "ornate":
-        path = strip_foot(k, path, x0, x1, k.y(0.1)) if k.style in ("serif", "wedge") else path
-    return widen(k, union(path, tail(k, x0, x1, k.y(0.22), k.b - 0.2 * h, 0.2 * k.Ow + 0.03 * h)), k.w("N"))
+    if k.style == "serif":
+        # up to where the bracket starts, but not as far as the diagonal
+        path = strip_foot(k, path, x0, x1, k.y(0.24), reach=0.2 * h)
+    elif k.style == "wedge":
+        path = strip_foot(k, path, x0, x1, k.y(0.1))
+    return widen(k, union(path, tail(k, x0, x1, k.y(0.3 if k.style == "serif" else 0.22), k.b - 0.2 * h, 0.2 * k.Ow + 0.03 * h)), k.w("N"))
 
 
 @caps("Ƞ")
@@ -513,9 +516,10 @@ def ezh(k, bottom=None, top=None, width=None):
     bottom = k.b if bottom is None else bottom
     top = k.H if top is None else top
     w = width or 0.76 * k.Dw
+    full = 0.85 if k.source.config.bold else 1
     parts = [
         k.draw(w, "M .06 1 L .9 1", ("M .95 1.05 L .32 .54", dict(clip=True, nib=Nib(k.S * 0.9, max(k.T, 0.5 * k.S), k.nib.cap))),
-               ("M .3 .56 C .78 .6 1 .48 1 .28 C 1 .1 .78 0 .46 0 C .26 0 .1 .04 0 .15", dict(profile=[0.6, 1, 1, 0.85], ball_end=k.ball * 0.8)),
+               ("M .3 .56 C .78 .6 1 .48 1 .28 C 1 .1 .78 0 .46 0 C .26 0 .1 .04 0 .15", dict(profile=[0.6 * full, full, full, 0.85 * full], ball_end=k.ball * 0.8)),
                bottom=bottom, top=top),
     ]
     if k.style in ("serif", "wedge"):
@@ -556,7 +560,7 @@ def _(k):
                     ("M .47 .53 L .53 .47", dict(nib=d)))]
     if k.style == "serif":
         for y, s in ((k.H, -1), (k.b, 1)):
-            parts.append(polygon([(w, y), (w - 0.5 * k.S, y), (w - 0.35 * k.S, y + s * k.T), (w - 0.02 * k.S, y + s * 0.2 * (k.H - k.b))]))
+            parts.append(polygon([(w, y), (w - 0.6 * k.S, y), (w - 0.6 * k.S, y + s * k.T), (w - 0.35 * k.S, y + s * k.T), (w - 0.02 * k.S, y + s * 0.2 * (k.H - k.b))]))
     return k.seat(union(*parts), k.sb * 0.8)
 
 
@@ -778,13 +782,22 @@ def _(k):
 def _(k):
     w = {"wedge": 1.3, "sans": 0.88}.get(k.style, 0.95) * k.Ow
     s = k.S / 2
-    x = s + (0.75 * k.S if k.style in ("serif", "wedge") else 0)
+    x, full, foot = s + (0.75 * k.S if k.style in ("serif", "wedge") else 0), 1, None
+    if k.source.config.bold:
+        # less room inside: a wider letter, lighter bowls and a foot cut from the H
+        w, full = 1.06 * w, 0.85
+        h = k.g("H")
+        x0, x1 = k.stem(h)
+        left = h.bounds[0]
+        x, foot = (x0 + x1) / 2 - left, move(clip(h, y1=k.y(0.3), x1=x1 + 0.2 * k.S), -left)
+    elif k.style != "ornate":
+        foot = k.serif(x, k.b)
     fold = 0.56
     body = [
         tuple_stroke(k, f"M {x} {k.b + (s if k.nib.cap == 'round' else 0)} L {x} {k.y(0.62)} C {x} {k.y(0.9)} {x + 0.18 * w} {k.H - k.T / 2} {0.55 * w} {k.H - k.T / 2} L {0.9 * w} {k.H - k.T / 2}"),
         clip(stroke(parse(f"M {0.93 * w} {k.H + 0.02 * k.H} L {0.56 * w} {k.y(fold)}"), Nib(0.7 * k.S, max(k.T, 0.5 * k.S), k.nib.cap)), y1=k.H),
-        tuple_stroke(k, f"M {0.54 * w} {k.y(fold + 0.01)} C {0.86 * w} {k.y(0.6)} {w} {k.y(0.46)} {w} {k.y(0.27)} C {w} {k.y(0.08)} {0.84 * w} {k.b + k.T / 2} {0.66 * w} {k.b + k.T / 2} C {0.56 * w} {k.b + k.T / 2} {0.5 * w} {k.y(0.05)} {0.44 * w} {k.y(0.13)}", [0.6, 1, 1, 0.8]),
-        k.serif(x, k.b) if k.style != "ornate" else None,
+        tuple_stroke(k, f"M {0.54 * w} {k.y(fold + 0.01)} C {0.86 * w} {k.y(0.6)} {w} {k.y(0.46)} {w} {k.y(0.27)} C {w} {k.y(0.08)} {0.84 * w} {k.b + k.T / 2} {0.66 * w} {k.b + k.T / 2} C {0.56 * w} {k.b + k.T / 2} {0.5 * w} {k.y(0.05)} {0.44 * w} {k.y(0.13)}", [0.6 * full, full, full, 0.8 * full]),
+        foot,
     ]
     return k.seat(union(*body), k.sb)
 
