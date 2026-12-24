@@ -10,13 +10,13 @@ from fontTools.ttLib.tables._c_m_a_p import cmap_format_4
 from .geometry import affine, combine, contours, glyph_path
 from .hint import hint_cff, hint_truetype
 
-VERSION = "4.200"
+VERSION = "4.300"
 CREDIT = "Extended Latin: all Latin-script languages, by Michiel De Mey (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
 
 
-def without_specks(path):
-    """Drop slivers left by the boolean work; rounding would collapse them."""
-    kept = [c for c in contours(path) if min(c.bounds[2] - c.bounds[0], c.bounds[3] - c.bounds[1]) > 1.5 and abs(c.area) > 6]
+def without_specks(path, least=6):
+    """Drop slivers left by the boolean work, which rounding would collapse, and holes too small to be seen as such."""
+    kept = [c for c in contours(path) if min(c.bounds[2] - c.bounds[0], c.bounds[3] - c.bounds[1]) > 1.5 and abs(c.area) > least]
     return path if len(kept) == len(contours(path)) else combine(*kept)
 
 
@@ -27,6 +27,9 @@ class Writer:
         self.cff = "CFF " in self.font
         self.order = list(self.font.getGlyphOrder())
         self.names = set(self.order)
+        # the drop caps are full of small holes that are meant to be there
+        height = source.cap.H - source.cap.b
+        self.least = 6 if source.config.style == "ornate" else 0.00045 * height * height
         self.cmap = dict(source.cmap)
         self.widths = dict(self.font["hmtx"].metrics)
         self.quads = {}
@@ -49,7 +52,7 @@ class Writer:
     def add(self, name, path, advance, code=None):
         """Add or replace a glyph. `path` is in final (slanted) coordinates."""
         advance = round(advance)
-        path = without_specks(path)
+        path = without_specks(path, self.least)
         fresh = name not in self.names
         if self.cff:
             pen = T2CharStringPen(advance - self.private.nominalWidthX, None, roundTolerance=0.5)

@@ -3,11 +3,11 @@
 from functools import cached_property
 
 from fontTools.ttLib import TTFont
-from pathops import LineCap, LineJoin
 
 from .bold import draw_bold
 from .case import Case
-from .geometry import affine, glyph_path, move, skew, union
+from .config import FONTS
+from .geometry import affine, glyph_path, heavier, skew
 from .marks import build_marks
 from .refit import Fit
 
@@ -29,16 +29,10 @@ class Source:
         self.upm = self.font["head"].unitsPerEm
         # full-height figures: {char: (outline, advance)}
         self.figures = self._borrow(root / config.figures, "0123456789") if config.figures else {}
-        self.cedilla = None
-        if config.cedilla:
-            name, weight = config.cedilla
-            path = self._borrow(root / name, "¸")["¸"][0]
-            if weight:
-                edge = move(path)
-                edge.stroke(weight * self.upm, LineCap.ROUND_CAP, LineJoin.ROUND_JOIN, 4)
-                edge.convertConicsToQuads()
-                path = union(path, edge)
-            self.cedilla = path
+        # signs of a sister font: {char: (outline, advance)}
+        self.borrowed = self._borrow(root / config.sister, [c for c in config.signs if not self.has(c)]) if config.sister else {}
+        relative = lambda path: Source(root, next(f for f in FONTS if f.path == path)) if path else None
+        self.superiors, self.cedilla = relative(config.superiors), relative(config.cedilla)
 
     def _borrow(self, file, chars):
         font = TTFont(file)

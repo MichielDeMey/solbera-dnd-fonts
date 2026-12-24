@@ -168,6 +168,9 @@ class Composer:
         hx = edge[-1][1] - 0.1 * s if edge else x1
         if ornate:
             hx = x1 - 0.12 * wide
+            if low == "u":  # on the shoulder of the right stem, not on the hairline above it
+                level = 0.7
+                hx = spans(path, b + 0.64 * h)[-1][1] - 0.1 * s
         return {
             "top": (ax, top), "bottom": (bx, bottom), "ogonek": (ox, b),
             "horn": (hx, b + (level - 0.02) * h), "center": (mid, b + h / 2),
@@ -191,7 +194,8 @@ class Composer:
             if mark == M.CEDILLA and base in COMMA_CEDILLA:
                 if base == "g" and case.kind == "lc":
                     turned = table[0x312]
-                    path = join(path, move(turned, at["top"][0], case.H))
+                    turned = move(turned, at["top"][0], case.H)
+                    path = join(path, clear(turned, path, 0.022 * self.source.upm, 0.25 * self.source.upm))
                     continue
                 mark = M.COMMA_BELOW
             if mark == M.CARON and base in SIDE_CARON and (case.kind == "lc" or base in "Ll"):
@@ -212,8 +216,19 @@ class Composer:
                 continue
             if mark == M.CEDILLA:
                 x, y = at["bottom"]
-                if drawn and base in "Hh":  # hangs between the feet, touching neither
-                    y -= 0.08 * height
+                if drawn and base in "Hh":  # hangs below the feet, touching neither
+                    y -= 0.12 * height
+                elif drawn and base in "EeTt":  # clear of the flat foot, which its neck still reaches
+                    y -= 0.03 * height
+                if base in "tT" and (case.style != "ornate" or case.kind == "lc"):  # the neck right below the stem or bend
+                    low = [x for run in spans(path, path.bounds[1] + 0.02 * height) for x in run]
+                    neck = [x for run in spans(shape, shape.bounds[3] - 0.01 * height) for x in run]
+                    x = (min(low) + max(low)) / 2 - (min(neck) + max(neck)) / 2
+                elif case.style == "ornate" and case.kind != "lc":  # hangs from the rod
+                    foot = spans(path, path.bounds[1] + 0.004 * height)
+                    neck = [x for run in spans(shape, shape.bounds[3] - 0.01 * height) for x in run]
+                    if len(foot) == 1 and abs(sum(foot[0]) / 2 - x) < 0.15 * height:
+                        x = sum(foot[0]) / 2 - (min(neck) + max(neck)) / 2
                 path = join(path, move(shape, x, y))
                 at["bottom"] = (x, path.bounds[1])
                 continue
@@ -233,7 +248,8 @@ class Composer:
                 placed = self.beside(previous[1], scale(shape, 0.88))
             elif previous and previous[0] == M.BREVE and mark in ASIDE:
                 # in the bowl of the breve; a Bold needs it smaller and higher to stay clear
-                size, lift = (0.8, 0.09 * height) if drawn else (0.88, 0)
+                stout = mark == M.HOOK and self.source.cap.S > 0.17 * (self.source.cap.H - self.source.cap.b)
+                size, lift = (0.8, 0.09 * height) if drawn or stout else (0.88, 0)
                 placed = move(scale(shape, size), x, previous[1].bounds[3] - 0.30 * table["high"] - table["gap"] * size + lift)
             else:
                 placed = move(shape, x, y)

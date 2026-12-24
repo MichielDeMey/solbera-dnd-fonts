@@ -38,8 +38,13 @@ class FontConfig:
     fit: str = ""
     # a font whose upright full-height figures replace the old-style ones
     figures: str = ""
-    # a font whose cedilla is better, and the weight to add to it
-    cedilla: tuple = ()
+    # an upright font of the same design, and the signs to take from it
+    sister: str = ""
+    signs: str = ""
+    # a font whose cedilla is taken, for one that has none
+    cedilla: str = ""
+    # a font whose raised letters are used, for one whose own letters are too rich at that size
+    superiors: str = ""
     # an extra width: the finished `source` font stretched by this much, and its family name
     stretch: float = 1
     family: str = ""
@@ -57,27 +62,30 @@ MR_EAVES = {"kind": "smallcaps", "style": "serif", "rebuild": "ÁÂÄÅÇÈÉÊ�
 MR_EAVES_BOLD = Weight(
     ((15, 7), (37, 13), (55, 22), (71, 36), (80, 43), (100, 46), (125, 34), (170, 30)), redrawn=redrawn.MR_EAVES_BOLD
 )
-CEDILLA, CEDILLA_BOLD = (("Homebrewery/Scaly Sans Caps.woff2", extra) for extra in (0, 0.035))
 FIGURES, FIGURES_BOLD = "Scaly Sans Caps/Scaly Sans Caps.otf", "Homebrewery/Scaly Sans Bold.woff2"
 ACCENTED = "".join(c for c in map(chr, range(0xC0, 0x180)) if decomposition(c))
 # The infinity sign of Scaly Sans Caps is a multiplication sign, its division slash is
 # half as high as it should be, the strokes of its double acute touch, and in the Bold ones the accents touch the letters
 CAPS_SIGNS = "∞∕˝"
+# Scaly Sans, drawn to the same measures, has these signs and its Caps version lacks them
+SISTER, SISTER_BOLD = ({"sister": f"Scaly Sans/Scaly Sans{bold}.otf", "signs": "@#'\"^¤¥×©®™«»°•"} for bold in ("", " Bold"))
+# except in the Bold, the euro is as low as a small letter, beside full-height figures
+SCALY = "¨€"
 CAPS_BOLD = {"rebuild": CAPS_SIGNS + ACCENTED, "donors": "".join(c for c in ACCENTED if c not in "Åå"), "raised": 0.038}
 
 FONTS = (
     FontConfig("Bookinsanity/Bookinsanity.otf", "mixed", style="serif"),
-    FontConfig("Bookinsanity/Bookinsanity Italic.otf", "mixed", slant=0.240, style="serif"),
+    FontConfig("Bookinsanity/Bookinsanity Italic.otf", "mixed", slant=0.248, style="serif"),
     FontConfig("Bookinsanity/Bookinsanity Bold.otf", "mixed", style="serif"),
-    FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", slant=0.220, style="serif"),
-    FontConfig("Scaly Sans/Scaly Sans.otf", "mixed", rebuild="¨", figures=FIGURES, cedilla=CEDILLA),
-    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild="¨", figures=FIGURES, cedilla=CEDILLA),
-    FontConfig("Scaly Sans/Scaly Sans Bold.otf", "mixed", rebuild="¨", figures=FIGURES_BOLD, cedilla=CEDILLA_BOLD),
-    FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild="¨", figures=FIGURES_BOLD, cedilla=CEDILLA_BOLD),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", rebuild=CAPS_SIGNS, cedilla=CEDILLA),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126, rebuild=CAPS_SIGNS, cedilla=CEDILLA),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps", cedilla=CEDILLA_BOLD, **CAPS_BOLD),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126, cedilla=CEDILLA_BOLD, **CAPS_BOLD),
+    FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", slant=0.248, style="serif"),
+    FontConfig("Scaly Sans/Scaly Sans.otf", "mixed", rebuild=SCALY, figures=FIGURES),
+    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES),
+    FontConfig("Scaly Sans/Scaly Sans Bold.otf", "mixed", rebuild="¨", figures=FIGURES_BOLD),
+    FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES_BOLD),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", rebuild=CAPS_SIGNS, cedilla="Scaly Sans/Scaly Sans.otf", **SISTER),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126, rebuild=CAPS_SIGNS, cedilla="Scaly Sans/Scaly Sans.otf", **SISTER),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps", cedilla="Scaly Sans/Scaly Sans Bold.otf", **CAPS_BOLD, **SISTER_BOLD),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126, cedilla="Scaly Sans/Scaly Sans Bold.otf", **CAPS_BOLD, **SISTER_BOLD),
     FontConfig("Mr Eaves/Mr Eaves Small Caps.otf", **MR_EAVES),
     FontConfig(
         "Mr Eaves/Mr Eaves Small Caps Bold.otf",
@@ -105,6 +113,6 @@ FONTS = (
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Italic.otf", "smallcaps", slant=0.2126, style="ink"),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Bold.otf", "smallcaps", style="ink"),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Bold Italic.otf", "smallcaps", slant=0.2126, style="ink"),
-    FontConfig("Solbera Imitation/Solbera Imitation.otf", "dropcaps", style="ornate", weights={"cap": (175, 40), "sc": (175, 40)}, hint_sizes=(8, 60), fit="Homebrewery/Solbera Imitation Tweak.woff2"),
+    FontConfig("Solbera Imitation/Solbera Imitation.otf", "dropcaps", style="ornate", weights={"cap": (175, 40), "sc": (175, 40)}, hint_sizes=(8, 60), fit="Homebrewery/Solbera Imitation Tweak.woff2", superiors="Dungeon Drop Case/Dungeon Drop Case.otf"),
     FontConfig("Dungeon Drop Case/Dungeon Drop Case.otf", "mixed", style="ornate", weights={"cap": (92, 18), "lc": (66, 16)}, rebuild=ACCENTED_CAPS + ACCENTED_CAPS.lower() + "ÿß"),
 )

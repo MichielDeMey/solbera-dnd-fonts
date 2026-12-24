@@ -5,8 +5,8 @@ marks below at its foot, overlays at mid-height, so placing a mark is a move.
 """
 
 from .geometry import (
-    Nib, affine, center, combine, contours, ellipse, flip, mirror, move, parse, polygon, rect,
-    scale, spans, stroke, turn, union,
+    Nib, affine, center, clip, combine, contours, ellipse, flip, mirror, move, parse, polygon, rect,
+    scale, spans, stroke, subtract, turn, union,
 )
 
 GRAVE, ACUTE, CIRCUMFLEX, TILDE, MACRON, OVERLINE = 0x300, 0x301, 0x302, 0x303, 0x304, 0x305
@@ -30,6 +30,24 @@ def _centred(path):
     return move(path, -center(path)[0])
 
 
+def _cut_cedilla(path, plain, H):
+    """The cedilla of a letter it was drawn onto: what is left below when the plain letter is taken away."""
+    rest = clip(subtract(path, plain), y1=plain.bounds[1] - 0.004 * H)
+    rest = [c for c in contours(rest) if c.bounds[1] < -0.12 * H]
+    return move(max(rest, key=lambda c: abs(c.area)), 0, 0.04 * H) if rest else None
+
+
+def _longer_neck(cedilla, H):
+    """A cedilla cut from a letter, its neck trimmed square and drawn on upwards, for letters with a flat foot."""
+    top = cedilla.bounds[3]
+    high, low = top - 0.03 * H, top - 0.05 * H
+    (left, right), (left_low, _) = spans(cedilla, high)[0], spans(cedilla, low)[0]
+    lean = (left - left_low) / (high - low)
+    rise = 0.09 * H
+    neck = polygon([(left, high), (left + lean * rise, high + rise), (right + lean * rise, high + rise), (right, high)])
+    return union(clip(cedilla, y1=high + 1), neck)
+
+
 def build_marks(source, case):
     lower = case.kind != "cap" and source.config.kind != "dropcaps"
     pick = (lambda s: s.lower()) if lower else (lambda s: s)
@@ -44,6 +62,8 @@ def build_marks(source, case):
     # Heavy strokes eat the white between a round mark and its letter
     big = source.cap
     heavyset = style in ("serif", "sans") and big.S > 0.17 * (big.H - big.b)
+    # any font as heavy as that, whatever its style
+    stout = big.S > 0.17 * (big.H - big.b)
     m = {}
 
     def native(code, chars):
@@ -172,10 +192,24 @@ def build_marks(source, case):
     step = max(step, right - left + 0.06 * u)
     m[DOUBLE_ACUTE] = _centred(combine(move(slim, -step / 2 - 0.02 * u), move(slim, step / 2 + 0.02 * u)))
     m[0x30F] = mirror(m[DOUBLE_ACUTE])  # double grave
-    m[HOOK] = _centred(line("M -.13 .82 C -.08 1.02 .16 1.04 .16 .76 C .16 .52 -.02 .5 -.02 .1", Nib(heavy * (0.66 if heavyset else 0.85), light * (0.8 if heavyset else 1), cap), [0.9, 1, 1], h=1.12))
+    # in a heavy font the hook is heavier too, and wider, so that it stays open
+    weight = min(heavy * 0.85, (0.44 if ink else 0.36) * high)
+    wider = 1 + max(0, weight - 0.27 * high) / (0.34 * u)
+    m[HOOK] = _centred(line("M -.17 .8 C -.13 1.02 .17 1.06 .17 .76 C .17 .52 -.02 .52 -.02 .1", Nib(weight, min(max(light, 0.55 * weight), (0.92 if ink else 0.8) * weight), cap), [0.9, 1, 1], w=wider, h=1.12))
     m[0x310] = combine(move(m[BREVE], 0), move(dot0, 0, gap + 1.05 * high + dh))
-    m[0x33D] = _centred(union(line("M -.15 .05 L .15 .95", even), line("M -.15 .95 L .15 .05", even)))
-    m[0x346] = _centred(union(line("M -.24 .7 L .24 .7", even), line("M -.21 .75 L -.21 .1", even), line("M .21 .75 L .21 .1", even)))
+
+    # The little signs of phonetic script: thin enough to stay open in a Bold
+    t = min(even.thick, (0.36 if ink else 0.26) * high)
+    fine = Nib(t, t, cap)
+
+    def bars(*boxes):
+        """Level and upright strokes with square corners, from the middle of one end to that of the other."""
+        if ink:
+            return union(*(line(f"M {x0} {y0} L {x1} {y1}", fine) for x0, y0, x1, y1 in boxes))
+        return union(*(rect(x0 * u - t / 2, gap + y0 * high - t / 2, x1 * u + t / 2, gap + y1 * high + t / 2) for x0, y0, x1, y1 in boxes))
+
+    m[0x33D] = _centred(union(line("M -.17 .02 L .17 .98", fine), line("M -.17 .98 L .17 .02", fine)))
+    m[0x346] = _centred(bars((-0.23, 0.75, 0.23, 0.75), (-0.23, 0.15, -0.23, 0.75), (0.23, 0.15, 0.23, 0.75)))
 
     # The comma family: the font's own comma, else a drawn teardrop
     if source.has(",") and style != "ornate":
@@ -214,42 +248,51 @@ def build_marks(source, case):
     m[0x317] = under(m[ACUTE])
     m[0x32A] = under(m[0x346])
     m[0x33A] = under(flip(m[0x346]))
-    m[0x33B] = under(line("M -.15 .1 L .15 .1 L .15 .9 L -.15 .9 L -.15 .05", even))
-    plus_v, plus_h = line("M 0 0 L 0 1", even), line("M -.17 .5 L .17 .5", even)
-    m[0x31F] = under(_centred(union(plus_v, plus_h)))
-    m[0x320] = under(_centred(plus_h))
-    m[0x31D] = under(_centred(union(plus_v, line("M -.2 .08 L .2 .08", even))))
-    m[0x31E] = under(_centred(union(plus_v, line("M -.2 .92 L .2 .92", even))))
-    m[0x318] = under(_centred(union(plus_h, line("M .17 0 L .17 1", even))))
-    m[0x319] = under(_centred(union(plus_h, line("M -.17 0 L -.17 1", even))))
-    half_ring = line("M .12 1 C -.12 1 -.12 0 .12 0", even)
+    box = 0.18
+    m[0x33B] = under(bars((-box, 0.1, box, 0.1), (-box, 0.9, box, 0.9), (-box, 0.1, -box, 0.9), (box, 0.1, box, 0.9)))
+    post, beam = (0, 0.05, 0, 0.95), (-0.18, 0.5, 0.18, 0.5)
+    m[0x31F] = under(_centred(bars(post, beam)))
+    m[0x320] = under(_centred(bars(beam)))
+    m[0x31D] = under(_centred(bars(post, (-0.2, 0.05, 0.2, 0.05))))
+    m[0x31E] = under(_centred(bars(post, (-0.2, 0.95, 0.2, 0.95))))
+    m[0x318] = under(_centred(bars(beam, (0.18, 0.05, 0.18, 0.95))))
+    m[0x319] = under(_centred(bars(beam, (-0.18, 0.05, -0.18, 0.95))))
+    half_ring = line("M .12 1 C -.12 1 -.12 0 .12 0", fine)
     m[0x31C] = under(_centred(half_ring))
     m[0x339] = under(_centred(mirror(half_ring)))
     m[0x348] = under(m[0x30E])
 
     # Cedilla: detached upstream shape if there is one, else drawn onto the letter
-    char = pick("Ç")
     native_cedilla = None
-    if source.cedilla is not None:
-        native_cedilla = source.cedilla
-    elif source.has(char):
-        native_cedilla = _single(source.path(char), lambda b: b[3] < 0.12 * H)
+    if source.cedilla:
+        donor = source.cedilla.small if lower else source.cedilla.cap
+        native_cedilla = scale(build_marks(source.cedilla, donor)[CEDILLA], source.upm / source.cedilla.upm)
+    pairs = [("Ç", "C", source.cap), ("ç", "c", source.small)]
+    for char, plain, owner in pairs[::-1] if lower else pairs:
+        if native_cedilla is None and (source.has(char) or char in source.donors):
+            native_cedilla = _single(source.path(char), lambda b: b[3] < 0.12 * H) or _cut_cedilla(source.path(char), owner.g(plain), H)
+    if native_cedilla is not None and source.config.bold:
+        native_cedilla = _longer_neck(native_cedilla, H)
     if native_cedilla is not None:
         m[CEDILLA] = _centred(native_cedilla)
     else:
-        q = 0.30 * span
-        s = q
-        pts = lambda x, y: (x * s, y * q)
-        spec = "M .06 .06 L -.06 -.26 C .2 -.2 .42 -.3 .42 -.54 C .42 -.8 .1 -.92 -.3 -.82"
-        segs = [tuple(pts(x, y) for x, y in seg) for seg in parse(spec)]
-        pen = Nib(heavy * 0.85, light, cap)
-        m[CEDILLA] = union(stroke(segs[:1], Nib(max(light, 0.4 * heavy), light, cap)), stroke(segs[1:], pen, [0.7, 1.1, 0.8]))
+        q = (0.36 if stout else 0.34 if ink else 0.30) * span
+        weight = min(0.85 * heavy, (0.36 if ink else 0.34 if stout else 0.3) * q)
+        neck = 0.75 * weight / q
+        pen = Nib(weight, min(max(light, 0.6 * weight), (0.9 if ink else 0.75) * weight), cap)
+        if cap == "round":
+            hook = parse("M .07 .13 L -.03 -.3 C .2 -.3 .42 -.36 .42 -.58 C .42 -.84 .08 -.96 -.3 -.82")
+        else:  # neck and hook share the corner at the left
+            hook = parse(f"M .07 .13 L -.03 -.3 M {-0.03 - neck / 2} -.3 L -.03 -.3 C .2 -.3 .42 -.36 .42 -.58 C .42 -.84 .08 -.96 -.3 -.82")
+        segs = [tuple((x * q, y * q) for x, y in seg) for seg in hook]
+        m[CEDILLA] = union(stroke(segs[:1], Nib(neck * q, neck * q, "butt")), stroke(segs[1:], pen, [1, 1.1, 0.8] if cap == "round" else [1, 1, 1.1, 0.8]))
 
-    q = 0.36 * span
+    q = (0.42 if stout else 0.36) * span
+    weight = min(0.95 * heavy, (0.38 if stout or ink else 0.33) * q)
     segs = [tuple((x * q, y * q) for x, y in seg) for seg in parse("M .1 .12 C -.12 -.06 -.34 -.3 -.34 -.5 C -.34 -.78 .02 -.84 .3 -.66")]
-    m[OGONEK] = stroke(segs, Nib(heavy * 0.95, max(light, 0.35 * heavy), cap), [0.55, 1.05, 0.7])
+    m[OGONEK] = stroke(segs, Nib(weight, min(max(light, 0.35 * heavy), 0.8 * weight), cap), [0.55, 1.05, 0.7])
     q = 0.40 * span
-    segs = [tuple((x * q, y * q) for x, y in seg) for seg in parse("M -.16 -.02 C .2 -.02 .42 .12 .4 .52")]
+    segs = [tuple((x * q, y * q) for x, y in seg) for seg in parse("M -.3 -.02 C .2 -.02 .42 .12 .4 .52")]
     m[HORN] = stroke(segs, Nib(heavy, max(light, 0.5 * heavy), cap), [0.6, 0.9, 1.15], ball_end=0 if style in ("sans", "wedge", "ink") else heavy * 1.05)
 
     # Overlays, centred on the origin

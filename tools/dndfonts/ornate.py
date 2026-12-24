@@ -166,6 +166,18 @@ class Quill:
         self.fine += [stroke(self.line(f"M {x} {y0} L {x} {y1}"), Nib(HAIR * u, HAIR * u)), ellipse(x * u, y0 * u, r), ellipse(x * u, y1 * u, r)]
         return self
 
+    def staff(self, x, y0, y1, weight=0.026):
+        """A rod heavy enough to be the upright of a sign, with a diamond on each end."""
+        self.black.append(stroke(self.line(f"M {x} {y0} L {x} {y1}"), Nib(weight * self.u, weight * self.u)))
+        return self.dot(x, y0, 0.045).dot(x, y1, 0.045)
+
+    def blade(self, x0, x1, y, rise=0.0, weight=1.0):
+        """A crossbar in the manner of the face: a slight wave that ends in points."""
+        w = x1 - x0
+        at = lambda u, v: f"{x0 + u * w} {y + (u - 0.5) * rise + v * weight}"
+        return self.shape(f"M {at(0, -0.012)} C {at(0.1, 0.026)} {at(0.28, 0.034)} {at(0.5, 0.022)} C {at(0.72, 0.012)} {at(0.88, 0.014)} {at(1, 0.04)} "
+                          f"C {at(0.92, -0.02)} {at(0.72, -0.034)} {at(0.5, -0.024)} C {at(0.28, -0.014)} {at(0.12, -0.03)} {at(0, -0.012)}")
+
     def shadow(self, side, u0=0.0, u1=1.0, gap=GAP, **curls):
         """A hairline along one edge of the last brush stroke; side 1 is its left."""
         segments, nib, weight = self.last
@@ -551,6 +563,57 @@ def _(q):
     q.brush("M .2 .8 C .28 .93 .36 .985 .45 .985 C .57 .985 .63 .9 .63 .74 L .63 -.14", (0.3, 1, 1, 1)).shadow(-1, 0.4, 0.95, start=(0.035, 330), end=(0.035, -330)).foot(0.63, -0.2).rod(0.29, -0.05, 0.86)
 
 
+# --- hooks and tails on the original letters ---------------------------------
+# Each adds to a letter of the face: (x, y) is where it grows out of the letter.
+
+
+def hook_over(q, x, y, reach=0.33, rise=0.24, weight=1.0, start=1.0):
+    """Up out of an arm and over to the right, ending in a drop like the shoulder of M."""
+    top = y + rise
+    q.brush(f"M {x} {y - 0.12} L {x} {y + 0.2 * rise} C {x + 0.01} {y + 0.75 * rise} {x + 0.27 * reach} {top} {x + 0.55 * reach} {top} "
+            f"C {x + 0.88 * reach} {top} {x + 1.05 * reach} {top - 0.08} {x + 0.93 * reach} {top - 0.17}", (weight * start, weight, 0.9, 0.75, 0.5), nib=q.pen(1, 0.45))
+    q.drop(x + 0.89 * reach, top - 0.155, 0.1)
+
+
+def hook_off(q, x, y):
+    """Out of the pointed end of C or G: a small valley, then up and over."""
+    q.brush(f"M {x - 0.11} {y + 0.04} C {x - 0.04} {y - 0.05} {x + 0.05} {y - 0.03} {x + 0.07} {y + 0.1} C {x + 0.09} {y + 0.22} {x + 0.13} {y + 0.28} {x + 0.2} {y + 0.28} "
+            f"C {x + 0.29} {y + 0.28} {x + 0.32} {y + 0.21} {x + 0.29} {y + 0.14}", (0.2, 0.75, 0.9, 0.8, 0.5), nib=q.pen(1, 0.45))
+    q.drop(x + 0.275, y + 0.15, 0.09)
+
+
+def hook_left(q, x, y):
+    """From a point on the shoulder of the letter to the left and down into a drop."""
+    q.brush(f"M {x + 0.24} {y - 0.045} C {x + 0.12} {y + 0.01} {x + 0.02} {y + 0.02} {x - 0.08} {y + 0.02} C {x - 0.21} {y + 0.02} {x - 0.27} {y - 0.07} {x - 0.2} {y - 0.18}",
+            (0, 0.75, 1, 1, 0.55), nib=q.pen(0.9, 0.4))
+    q.drop(x - 0.185, y - 0.165, 0.1)
+
+
+def tail(q, x, y, side=1, reach=0.33, depth=0.24, start=1.0, weight=1.0):
+    """Down out of a stem and round to one side, ending in a drop."""
+    at = lambda u, v: f"{x + side * u * reach} {v}"
+    low = -depth
+    q.brush(f"M {at(0, y)} L {at(0, 0.4 * y - 0.02)} C {at(0, 0.7 * low)} {at(0.2, low)} {at(0.52, low)} C {at(0.88, low)} {at(1.06, low + 0.08)} {at(0.92, low + 0.165)}",
+            (start * weight, weight, 0.95 * weight, 0.75, 0.5), nib=q.pen(1, 0.45))
+    q.drop(x + side * 0.88 * reach, low + 0.15, 0.1)
+
+
+def cross(q, x):
+    """The small stroke through the tail of a J."""
+    q.brush(f"M {x - 0.13} {-0.02} C {x - 0.06} {0.13} {x + 0.04} {0.2} {x + 0.13} {0.15} C {x + 0.19} {0.115} {x + 0.22} {0.08} {x + 0.27} {0.1}", (0, 0.7, 0.8, 0), nib=q.pen(1, 0.5))
+
+
+def close(q, x):
+    """The Welsh Y: the curl of its tail runs on into the stem."""
+    q.brush(f"M {x - 0.29} 0.27 C {x - 0.25} 0.37 {x - 0.16} 0.43 {x} 0.37", (0.6, 0.55, 0.3), nib=q.pen(1, 0.6))
+
+
+def spur(q, x, y=0.05):
+    """The drop below the foot of Ⱨ: a leaf that ends in a point."""
+    q.shape(f"M {x - 0.045} {y} C {x - 0.025} {y - 0.08} {x - 0.04} {y - 0.17} {x + 0.03} {y - 0.27} C {x + 0.03} {y - 0.18} {x + 0.07} {y - 0.1} {x + 0.045} {y} "
+            f"C {x + 0.02} {y + 0.02} {x - 0.02} {y + 0.02} {x - 0.045} {y}")
+
+
 # --- signs -------------------------------------------------------------------
 
 
@@ -618,3 +681,170 @@ def _(q):
 def _(q):
     glottal(q, 0.17, 0)
     q.dot(0.3, 0.055, 0.065)
+
+
+@sign("@")
+def _(q):
+    # the tail of the a runs round it
+    q.brush("M .66 .34 C .665 .22 .71 .17 .78 .17 C .93 .17 1.0 .34 1.0 .5 C 1.0 .8 .8 .985 .54 .985 C .24 .985 .06 .74 .06 .43 C .06 .1 .25 -.13 .56 -.13 C .72 -.13 .84 -.08 .94 .03",
+            (0.7, 0.55, 0.7, 0.6, 1.05, 0.9, 0.0), nib=q.pen(0.9, 0.2)).shadow(1, 0.52, 0.8, start=(0.035, -330), end=(0.035, 330)).thorn(0.01, 0.43, -1)
+    q.brush("M .64 .64 C .59 .73 .53 .76 .47 .76 C .34 .76 .28 .62 .28 .47 C .28 .32 .34 .2 .44 .2 C .53 .2 .61 .3 .655 .45", (0.3, 0.7, 1, 0.8, 0.25), nib=q.pen(0.8, 0.2))
+    q.brush("M .665 .78 L .66 .3", (0.75, 0.7)).shape("M .6 .8 C .62 .77 .62 .74 .622 .7 L .708 .7 C .708 .76 .72 .8 .77 .84 C .71 .83 .65 .82 .6 .8").rod(0.47, 0.13, 0.83)
+
+
+def coil(q, count=0):
+    """The section sign: two S strokes that close a ring between them."""
+    def half(p):
+        q.brush("M " + " C ".join(" ".join(f"{x:.4f} {y:.4f}" for x, y in map(p, group)) for group in (
+            [(0.385, 0.235)], [(0.49, 0.275), (0.555, 0.33), (0.555, 0.41)], [(0.555, 0.5), (0.45, 0.525), (0.31, 0.585)], [(0.16, 0.65), (0.085, 0.71), (0.085, 0.82)], [(0.085, 0.93), (0.18, 1.0), (0.31, 1.0)], [(0.42, 1.0), (0.49, 0.95), (0.5, 0.86)])),
+            (0.75, 1, 1.5, 1.05, 0.7, 0.6), nib=q.pen(0.85, 0.24))
+        q.shadow(-1, 0.56, 0.8, end=(0.03, -330))
+        x, y = p((0.485, 0.86))
+        q.drop(x, y, 0.105)
+    half(lambda p: p)
+    half(lambda p: (0.615 - p[0], 0.86 - p[1]))
+    q.rod(0.3075, -0.2, 1.06)
+
+
+@sign("§")
+def _(q):
+    coil(q)
+
+
+@sign("¶")
+def _(q):
+    q.brush("M .46 .955 C .2 .985 .07 .87 .07 .7 C .07 .53 .2 .42 .46 .44", (0.6, 1, 1.15, 1, 0.5)).shadow(1, 0.14, 0.86, start=(0.035, -330), end=(0.035, 330)).thorn(0.01, 0.7, -1)
+    q.shape("M .4 .985 C .52 .975 .68 .97 .82 1.03 C .77 .95 .7 .91 .6 .91 L .4 .91 L .4 .985").rod(0.3, 0.36, 1.05)
+    q.stem(0.46, -0.11, 0.95).foot(0.46, -0.16, reach=0.12, right=0.75).stem(0.66, -0.11, 0.95, 0.55).hair("M .56 .87 L .56 .0", end=(0.03, 330))
+    q.shape("M .628 -.04 C .628 -.1 .61 -.14 .575 -.165 C .62 -.15 .7 -.15 .745 -.165 C .71 -.14 .692 -.1 .692 -.04 L .628 -.04")
+
+
+def stirling(q, *bars):
+    q.brush("M .57 .8 C .56 .93 .49 .985 .4 .985 C .27 .985 .215 .87 .22 .74 C .23 .52 .33 .38 .28 .2 C .26 .12 .19 .07 .1 .06", (0.75, 0.7, 1, 1.05, 0.9, 0.2)).drop(0.555, 0.79)
+    q.shadow(1, 0.3, 0.88, start=(0.035, -330), end=(0.035, 330)).wave(0.02, 0.68)
+    for y in bars:
+        q.blade(0.03, 0.52, y)
+    q.rod(0.42, 0.18, 1.05)
+
+
+@sign("£")
+def _(q):
+    stirling(q, 0.46)
+
+
+@sign("₤")
+def _(q):
+    stirling(q, 0.4, 0.54)
+
+
+@sign("₺")
+def _(q):
+    q.brush("M .2 .95 L .2 .2 C .2 .07 .26 .015 .35 .015 C .53 .015 .62 .2 .63 .46", (1, 0.9, 1, 0.9, 0)).shadow(1, 0.1, 0.72, end=(0.035, 330)).foot(0.2, 1.0, up=True, reach=0.12, right=0.6)
+    q.blade(0.0, 0.5, 0.5, 0.16).blade(0.0, 0.5, 0.65, 0.16)
+
+
+def sword(q, double):
+    c = 0.21
+    q.shape(f"M .12 1.03 C .17 .985 .25 .985 .3 1.03 C .255 .95 .238 .85 .236 .72 " + (
+        "L .236 .15 C .238 .02 .255 -.08 .3 -.16 C .25 -.115 .17 -.115 .12 -.16 C .165 -.08 .182 .02 .184 .15 L .184 .72 " if double else
+        "C .236 .4 .226 .1 .21 -.17 C .194 .1 .184 .4 .184 .72 ") + "C .182 .85 .165 .95 .12 1.03")
+    for y in ((0.72, 0.15) if double else (0.72,)):
+        q.shape(f"M -.02 {y + 0.09} C .02 {y + 0.04} .02 {y - 0.04} -.02 {y - 0.09} C .05 {y - 0.04} .13 {y - 0.026} {c} {y - 0.026} C .29 {y - 0.026} .37 {y - 0.04} .44 {y - 0.09} "
+                f"C .4 {y - 0.04} .4 {y + 0.04} .44 {y + 0.09} C .37 {y + 0.04} .29 {y + 0.026} {c} {y + 0.026} C .13 {y + 0.026} .05 {y + 0.04} -.02 {y + 0.09}").dot(c, y, 0.075)
+
+
+@sign("†")
+def _(q):
+    sword(q, False)
+
+
+@sign("‡")
+def _(q):
+    sword(q, True)
+
+
+@sign("[")
+def _(q):
+    square(q)
+
+
+@sign("]")
+def _(q):
+    square(q)
+    q.mirror(0.34)
+
+
+def square(q):
+    q.shape("M .32 1.12 C .24 1.07 .13 1.07 .03 1.09 C .045 .8 .045 .14 .03 -.15 C .13 -.13 .24 -.13 .32 -.18 C .28 -.09 .2 -.07 .115 -.06 C .098 .2 .098 .74 .115 1.0 C .2 1.01 .28 1.03 .32 1.12")
+    q.hair("M .15 .9 L .15 .04", start=(0.03, -330), end=(0.03, 330))
+
+
+@sign("{")
+def _(q):
+    curly(q)
+
+
+@sign("}")
+def _(q):
+    curly(q)
+    q.mirror(0.38)
+
+
+def curly(q):
+    q.brush("M .36 1.1 C .14 1.08 .25 .84 .235 .68 C .225 .56 .15 .5 .02 .47 C .15 .44 .225 .38 .235 .26 C .25 .1 .14 -.14 .36 -.16", (0, 0.65, 0.8, 0.0, 0.8, 0.65, 0), nib=q.pen(0.85, 0.35))
+
+
+@sign("#")
+def _(q):
+    for x in (0.2, 0.44):
+        q.brush(f"M {x - 0.08} -.04 L {x + 0.1} 1.04", (0.1, 0.55, 0.55, 0.1))
+    q.blade(0.0, 0.62, 0.32).blade(0.04, 0.66, 0.66)
+
+
+def ringed(q):
+    c, r = 0.52, 0.52
+    a = 0.5523 * r
+    q.brush(f"M {c} {0.5 + r} C {c - a} {0.5 + r} {c - r} {0.5 + a} {c - r} .5 C {c - r} {0.5 - a} {c - a} {0.5 - r} {c} {0.5 - r} C {c + a} {0.5 - r} {c + r} {0.5 - a} {c + r} .5 C {c + r} {0.5 + a} {c + a} {0.5 + r} {c} {0.5 + r}", nib=q.pen(0.5, 0.17))
+
+
+@sign("©")
+def _(q):
+    ringed(q)
+    q.brush("M .69 .63 C .67 .72 .62 .76 .55 .76 C .4 .76 .33 .63 .33 .5 C .33 .37 .4 .24 .55 .24 C .64 .24 .7 .29 .74 .38", (0.5, 0.9, 1.1, 0.9, 0.1), nib=q.pen(0.75, 0.2)).drop(0.685, 0.64, 0.085)
+
+
+@sign("®")
+def _(q):
+    ringed(q)
+    q.brush("M .42 .72 L .42 .28", (0.75, 0.7))
+    for y, v in ((0.24, 1), (0.76, -1)):
+        q.shape(f"M .385 {y + v * 0.09} C .385 {y + v * 0.04} .36 {y + v * 0.01} .32 {y} C .38 {y + v * 0.015} .46 {y + v * 0.015} .52 {y} C .48 {y + v * 0.01} .455 {y + v * 0.04} .455 {y + v * 0.09} L .385 {y + v * 0.09}")
+    q.brush("M .42 .73 C .48 .76 .52 .765 .56 .76 C .64 .755 .69 .7 .69 .63 C .69 .55 .62 .5 .5 .5 L .43 .5", (0.4, 0.7, 1.05, 0.7, 0.5), nib=q.pen(0.75, 0.2))
+    q.brush("M .53 .5 C .64 .46 .62 .27 .76 .235", (0.3, 1.1, 0.0), nib=q.pen(0.75, 0.5))
+
+
+@sign("™")
+def _(q):
+    pen = q.pen(0.62, 0.3)
+    foot = lambda x, y, r=0.05: q.shape(f"M {x - r} {y} C {x - 0.4 * r} {y + 0.012} {x + 0.4 * r} {y + 0.012} {x + r} {y} L {x + r} {y + 0.022} C {x + 0.7 * r} {y + 0.03} {x + 0.03} {y + 0.035} {x + 0.024} {y + 0.06} L {x - 0.024} {y + 0.06} C {x - 0.03} {y + 0.035} {x - 0.7 * r} {y + 0.03} {x - r} {y + 0.022} L {x - r} {y}")
+    # T
+    q.brush("M .2 .97 L .2 .59", (1, 0.9), nib=pen)
+    q.shape("M .0 .87 C .01 .93 .02 .97 .045 1.0 C .1 .985 .3 .985 .355 1.0 C .38 .97 .39 .93 .4 .87 C .375 .925 .35 .95 .3 .955 L .1 .955 C .05 .95 .025 .925 .0 .87")
+    foot(0.2, 0.555, 0.075)
+    # M
+    q.shape("M .47 1 L .578 1 L .715 .66 L .845 1 L .945 1 L .945 .985 C .915 .985 .9 .975 .899 .95 L .915 .6 L .853 .6 L .838 .905 L .71 .565 L .69 .565 L .548 .915 L .543 .6 L .515 .6 L .53 .95 C .53 .975 .51 .985 .47 .985 L .47 1")
+    foot(0.53, 0.555)
+    foot(0.885, 0.555, 0.065)
+
+
+@sign("•")
+def _(q):
+    q.dot(0.17, 0.46, 0.17)
+
+
+@sign("¤")
+def _(q):
+    q.brush("M .32 .68 C .2 .68 .12 .6 .12 .48 C .12 .36 .2 .28 .32 .28 C .44 .28 .52 .36 .52 .48 C .52 .6 .44 .68 .32 .68", nib=q.pen(0.55, 0.25))
+    for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        at = lambda r, w: f"{0.32 + a * (r - w) * 0.7071:.4f} {0.48 + b * (r + w) * 0.7071:.4f}"
+        q.shape(f"M {at(0.19, 0.035)} C {at(0.25, 0.02)} {at(0.3, 0.015)} {at(0.37, 0)} C {at(0.3, -0.015)} {at(0.25, -0.02)} {at(0.19, -0.035)} L {at(0.19, 0.035)}")

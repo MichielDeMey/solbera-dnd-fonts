@@ -1,7 +1,9 @@
 """One letter case of one font: its base letters, measurements and drawing style."""
 
+import math
+
 from .geometry import (
-    Nib, center, clip, move, parse, polygon, rect, spans, stroke, union,
+    Nib, Path, affine, center, clip, move, parse, polygon, rect, spans, stroke, union,
 )
 
 BALL = {"serif": 1.25, "ornate": 1.1}
@@ -29,7 +31,7 @@ class Case:
         self.nib = Nib(self.S, self.T, cap)
         self.thin = Nib(max(self.T, 0.45 * self.S), self.T, cap)
         self.bar_t = {"serif": self.T, "wedge": 0.8 * self.T, "ornate": max(self.T, 0.42 * self.S)}.get(self.style, 0.9 * self.T)
-        self.ball = min(self.S * BALL[self.style], 0.2 * self.H) if self.style in BALL else 0
+        self.ball = min(self.S * BALL[self.style], (0.2 if not source.config.bold else 0.3 if kind == "lc" else 0.23) * self.H) if self.style in BALL else 0
         if self.style == "ornate" and kind != "lc":
             self.ball = 0.75 * self.S
 
@@ -94,25 +96,50 @@ class Case:
 
     def bar(self, x0, x1, y, thickness=None):
         t = thickness or self.bar_t
+        if self.style == "ornate" and self.kind != "lc":
+            return self.blade(x0, y, x1, y, t)
         if self.style == "ink":
             return stroke(parse(f"M {x0} {y - t * 0.08} C {x0 + (x1 - x0) / 3} {y + t * 0.12} {x1 - (x1 - x0) / 3} {y - t * 0.1} {x1} {y + t * 0.08}"), Nib(t, t, "round"))
         return rect(x0, y - t / 2, x1, y + t / 2)
 
+    def blade(self, x0, y0, x1, y1, t):
+        """A stroke in the manner of the drop caps: a slight wave that ends in points."""
+        dx, dy = x1 - x0, y1 - y0
+        n = math.hypot(dx, dy)
+        at = lambda u, v: f"{x0 + u * dx - v * t * dy / n} {y0 + u * dy + v * t * dx / n}"
+        spec = (f"M {at(0, -0.25)} C {at(0.1, 0.5)} {at(0.28, 0.65)} {at(0.5, 0.5)} C {at(0.72, 0.35)} {at(0.88, 0.3)} {at(1, 0.6)} "
+                f"C {at(0.92, -0.35)} {at(0.72, -0.65)} {at(0.5, -0.5)} C {at(0.28, -0.35)} {at(0.12, -0.6)} {at(0, -0.25)}")
+        path = Path()
+        pen = path.getPen()
+        segments = parse(spec)
+        pen.moveTo(segments[0][0])
+        for _, a, b, q in segments:
+            pen.curveTo(a, b, q)
+        pen.closePath()
+        return union(path)
+
     def slash(self, x0, y0, x1, y1, thickness=None):
         t = thickness or max(self.bar_t, 0.5 * self.S if self.style != "wedge" else 0)
+        if self.style == "ornate" and self.kind != "lc":
+            return self.blade(x0, y0, x1, y1, t)
         return stroke(parse(f"M {x0} {y0} L {x1} {y1}"), Nib(t, t, self.nib.cap))
 
     def serif(self, x, y, up=False, reach=1.25):
         """A foot (or, with `up`, a head) serif centred on x, in the manner of the face."""
         s, sign = self.S, -1 if up else 1
+        if self.style == "wedge" or self.style == "serif" and (self.kind != "lc" or not up):
+            # the end of a real stem: brackets and all
+            donor, reach = self.g("I" if self.kind != "lc" else "l"), (0.1 if self.style == "wedge" else 0.2) * (self.H - self.b)
+            end = clip(donor, y0=self.H - reach) if up else clip(donor, y1=self.b + reach)
+            # its stem as wide as ours where it was cut off
+            cut = spans(donor, self.H - reach if up else self.b + reach)[0]
+            c, f = (cut[0] + cut[1]) / 2, self.S / (cut[1] - cut[0])
+            return affine(end, f, 0, 0, 1, x - c * f, y - (donor.bounds[3] if up else donor.bounds[1]))
         if self.style in ("serif", "ornate"):
             t = max(self.T * 0.75, 0.012 * self.H)
             r = reach * s if self.style == "serif" else 0.9 * s
             j = 1.6 * t
             pts = [(x - r, 0), (x + r, 0), (x + r, t), (x + s / 2 + j, t * 1.25), (x + s / 2, t + j), (x - s / 2, t + j), (x - s / 2 - j, t * 1.25), (x - r, t)]
-        elif self.style == "wedge":
-            r, h = 0.78 * s, 0.045 * self.H
-            pts = [(x - r, 0), (x + r, 0), (x + r, h * 0.6), (x + s / 2, 2 * h), (x - s / 2, 2 * h), (x - r, h * 0.6)]
         else:
             return None
         return union(polygon([(px, y + sign * py) for px, py in pts]))

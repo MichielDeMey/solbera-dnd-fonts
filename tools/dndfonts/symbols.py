@@ -8,8 +8,8 @@ import math
 
 from . import charset as C, marks as M, ornate
 from .geometry import (
-    Nib, affine, center, clip, combine, ellipse, fit, mirror, move, parse, polygon, rect, scale,
-    stroke, subtract, turn, union,
+    Nib, affine, center, clip, combine, contours, ellipse, fit, heavier, mirror, move, parse, polygon,
+    rect, scale, spans, stroke, subtract, turn, union,
 )
 from .letters import glottal
 
@@ -25,7 +25,12 @@ class Symbols:
         self.pen = Nib(self.t, self.t, k.nib.cap)
         self.sb = 0.09 * self.h
         self.drop = source.config.style == "ornate"
+        self.plus_size = self._plus_size()
         self.upm = source.font["head"].unitsPerEm
+        self.sister = None  # draws the raised letters
+        if source.superiors:
+            other = type(composer)(source.superiors)
+            self.sister = other.symbols = Symbols(source.superiors, other)
 
     def seat(self, path, side=None, center_in=None):
         if center_in:
@@ -55,12 +60,27 @@ class Symbols:
     def width(self):
         return self.g("0")[1]
 
+    def _plus_size(self):
+        """Half width, stroke and height of the middle of the font's own plus sign, the measure of all other mathematical signs."""
+        if self.k.style == "ink" or not self.s.has("+"):
+            return 0.25 * self.h, 0.85 * self.t, self.k.y(0.42)
+        path = self.s.path("+")
+        x, y = center(path)
+        low, high = spans(path, path.bounds[0] + 0.1 * (path.bounds[2] - path.bounds[0]), 0)[0]
+        return (path.bounds[2] - path.bounds[0]) / 2, high - low, (low + high) / 2
+
     # -- entry --
     def build(self, char):
+        if char in self.s.borrowed:
+            return self.s.borrowed[char]
         if self.drop and (char in ornate.FIGURES or char in ornate.SIGNS):
             recipe = ornate.FIGURES.get(char) or ornate.SIGNS[char]
             return self.seat(ornate.draw(recipe, self.k), 0.06 * self.h)
         if char in C.RAISED:
+            if self.sister:
+                path, advance = self.sister.build(char)
+                k = self.h / self.sister.h
+                return affine(path, a=k, d=k, f=self.k.b - k * self.sister.k.b), advance * k
             return self.raised(C.RAISED[char], 0.4)
         if char in C.SUPERIORS:
             return self.raised(C.SUPERIORS[char], 0.42)
@@ -84,6 +104,8 @@ class Symbols:
         if not found:
             return None
         path, advance = found
+        if self.drop and letter not in ornate.FIGURES:
+            path = heavier(path, 0.018 * self.h)
         # keep the colour: raised forms are a little wider than plain scaling gives
         return affine(path, a=size * 1.06, d=size, f=self.k.b + at * self.h), advance * size * 1.06
 
@@ -123,9 +145,18 @@ class Symbols:
         return self.seat(c, 0.06 * self.h)
 
     def guillemet(self, right=False, double=False):
+        whole = "»" if right else "«"
+        if not double and self.s.has(whole):
+            # one half of the font's own double one
+            path, advance = self.g(whole)
+            parts = sorted(contours(path), key=lambda c: c.bounds[0])
+            if len(parts) == 2:
+                side = path.bounds[0]
+                # where the two differ in size, the smaller, so that ‹ and › match
+                return self.seat(min(parts, key=lambda c: round((c.bounds[3] - c.bounds[1]) / self.h, 2)), side)
         w, r = 0.17 * self.h, 0.2 * self.h
         y = self.k.b + 0.38 * self.h
-        t = max(self.k.T, 0.5 * self.k.S) if self.k.style != "wedge" else 0.5 * self.k.S
+        t = max(self.k.T, 0.5 * self.k.S) if self.k.style != "wedge" else 0.62 * self.k.S
         if self.k.style == "ink":
             one = union(stroke(parse(f"M {w} {y + r} L 0 {y}"), Nib(t, t, "round")), stroke(parse(f"M 0 {y} L {w} {y - r}"), Nib(t, t, "round")))
         else:
@@ -148,17 +179,24 @@ class Symbols:
 
     def circled(self, letter):
         r = 0.52 * self.h
+        # a condensed face gets an oval ring
+        rx = 0.4 * self.h if self.k.style == "wedge" else r
+        t = max(0.055 * self.h, 0.5 * self.t)
         glyph = self.k.g(letter)
         x0, y0, x1, y1 = glyph.bounds
-        size = 0.52
+        size = min(0.72, (0.67 if rx < r else 0.73) * (r - t) / math.hypot((x1 - x0) / 2 * r / rx, (y1 - y0) / 2))
         inner = affine(glyph, a=size, d=size, e=-size * (x0 + x1) / 2, f=self.mid - size * (y0 + y1) / 2)
-        return self.seat(combine(self.ring(r, max(0.045 * self.h, 0.5 * self.t), 0, self.mid), inner), 0.05 * self.h)
+        # as black as the ring around it
+        inner = heavier(inner, max(0, 1.15 * t - size * self.k.S))
+        ring = subtract(ellipse(0, self.mid, rx, r), ellipse(0, self.mid, rx - 1.1 * t, r - t))
+        return self.seat(combine(ring, inner), 0.05 * self.h)
 
     def trademark(self):
         t, m = self.k.g("T"), self.k.g("M")
         size = 0.42
-        a = scale(t, size)
-        b = scale(m, size)
+        extra = 0.012 * self.h if self.drop else 0
+        a = heavier(scale(t, size), extra)
+        b = heavier(scale(m, size), extra)
         a = move(a, -a.bounds[0], self.k.H - a.bounds[3])
         b = move(b, a.bounds[2] + 0.04 * self.h - b.bounds[0], self.k.H - b.bounds[3])
         return self.seat(combine(a, b))
@@ -167,16 +205,28 @@ class Symbols:
         path = self.k.g(letter)
         x0, _, x1, _ = path.bounds
         o = over * self.h
-        bars = [self.k.bar(x0 - o, (x1 if x is None else x0 + x * (x1 - x0)) + (o if x is None else 0), self.k.y(v), max(self.k.bar_t * 0.85, 0.3 * self.k.S)) for v in heights]
+        end = x1 + o if x is None else x0 + x * (x1 - x0)
+        if self.drop:
+            blade = lambda v: ornate.draw(lambda q: q.blade((x0 - o) / self.h, end / self.h, v), self.k)
+            bars = [blade(v) for v in heights]
+        else:
+            bars = [self.k.bar(x0 - o, end, self.k.y(v), max(self.k.bar_t * 0.85, 0.3 * self.k.S)) for v in heights]
         path = union(path, *bars)
         dx = max(0, 0.3 * self.sb - path.bounds[0])
         return move(path, dx), max(self.k.w(letter) + dx, path.bounds[2] + dx + 0.3 * self.sb)
+
+    def staff(self, x, y0, y1):
+        """The rod of the ornate faces, strong enough to be the stroke of a sign."""
+        u, b = self.h, self.k.b
+        return ornate.draw(lambda q: q.staff(x / u, (y0 - b) / u, (y1 - b) / u), self.k)
 
     def cent(self):
         k = self.s.small
         path = k.g("c")
         x0, _, x1, _ = path.bounds
         c, e = (x0 + x1) / 2, 0.16 * (k.H - k.b)
+        if self.drop:
+            return union(path, self.staff(c, k.b - e, k.H + e)), k.w("c")
         pole = stroke(parse(f"M {c} {k.b - e} L {c} {k.H + e}"), Nib(self.t * 0.8, self.t * 0.8, k.nib.cap))
         return union(path, pole), k.w("c")
 
@@ -189,14 +239,45 @@ class Symbols:
             t = min(t, 0.085 * self.h)
         return self.seat(union(path, *(k.bar(0.06 * w, 0.74 * w, k.y(v), t) for v in bars)))
 
+    def lira(self):
+        """The pound sign with a second bar."""
+        if not self.s.has("£"):
+            return self.pound((0.38, 0.55))
+        path, w = self.g("£")
+        widest = lambda y: max(((b - a, a, b) for a, b in spans(path, y)), default=(0, 0, 0))
+        reach, middle = max((widest(y)[0], y) for y in (self.k.y(v / 200) for v in range(42, 130)))
+        ends, step = [], 0.002 * self.h
+        for way in (-1, 1):
+            y = middle
+            while widest(y + way * step)[0] > 0.8 * reach:
+                y += way * step
+            ends.append(y)
+        low, high = ends
+        t, (_, x0, x1), (_, x2, x3) = high - low, widest(low + 0.2 * (high - low)), widest(high - 0.2 * (high - low))
+        lean = (x3 - x1) / (0.6 * t)
+        up, dx = 2.1 * t, 2.1 * t * lean
+        bar = polygon([(x3 - reach + dx - lean * 0.8 * t, low + up), (x3 + dx - lean * 0.8 * t, low + up), (x3 + dx + lean * 0.2 * t, high + up), (x3 - reach + dx + lean * 0.2 * t, high + up)])
+        return union(path, bar), w
+
     def section(self):
-        path = self.k.g("S")
-        x0, y0, x1, y1 = path.bounds
-        w = x1 - x0
-        half = fit(path, 0, 0, 0.72 * w, 0.66 * self.h)
-        lower = move(half, 0, self.k.b - 0.16 * self.h)
-        upper = move(half, 0, self.k.H - 0.62 * self.h)
-        return self.seat(union(lower, upper))
+        """An S whose ends run on into a second S below it, so that both close a ring in the middle."""
+        k = self.k
+        low, high = k.b - 0.15 * self.h, k.H + (0.015 * self.h if k.style in ("serif", "sans") else 0)
+        width = {"wedge": 0.95 * k.g("S").bounds[2] - 0.95 * k.g("S").bounds[0], "serif": 0.46 * self.h, "ink": 0.5 * self.h}.get(k.style, 0.44 * self.h)
+        t = min(max(0.8 * k.S, k.T), 0.165 * self.h)
+        width += 1.2 * max(0, t - 0.13 * self.h)
+        thin = {"serif": max(k.T, 0.4 * t), "wedge": min(0.62 * t, k.T)}.get(k.style, 0.92 * t)
+        pen = Nib(t, thin, k.nib.cap)
+        at = lambda x, y: (t / 2 + x * (width - t), low + thin / 2 + y * (high - low - thin))
+        spec = "M .745 .297 C .9 .325 1 .39 1 .465 C 1 .55 .8 .575 .5 .635 C .24 .69 .06 .74 .06 .85 C .06 .94 .25 1 .52 1 C .76 1 .9 .955 .92 .87"
+        weights = [0.8, 1, 1.2 if k.style == "serif" else 1.05, 1, 1, 0.75 if k.style == "serif" else 0.95]
+        one = stroke([tuple(at(x, y) for x, y in seg) for seg in parse(spec)], pen, weights, pieces=6)
+        if k.style == "serif":
+            # a drop, flush with the outside of the curve
+            r = 0.64 * t
+            one = union(one, ellipse(one.bounds[0] + 0.86 * (width - t) + 0.875 * t - r, at(0, 0.862)[1], r))
+        cx, cy = at(0.5, 0.5)
+        return self.seat(union(one, affine(one, a=-1, d=-1, e=2 * cx, f=2 * cy)))
 
     def micro(self):
         """The small u with its first stem drawn down below the line."""
@@ -220,14 +301,26 @@ class Symbols:
             serif = k.serif(c, y)
             return union(rect(x0, y, x1, k.y(0.6)), affine(serif, a=size, e=c - size * c) if serif else None)
 
+        # the first stem goes on below the line, without the foot it had there
+        path = subtract(path, rect(-1e4, -1e4, edges[0], k.y(0.3)))
         return union(path, leg(*edges, k.desc), leg(*k.stem(path, 0.6, -1), k.b)), k.w("u")
 
     def pilcrow(self):
-        k, w = self.k, 0.62 * self.h
-        t = max(0.45 * k.S, k.T)
-        bowl = clip(union(ellipse(0.42 * w, k.y(0.72), 0.42 * w, 0.28 * self.h), rect(0.42 * w, k.y(0.44), 0.66 * w, k.H)), y1=k.H)
-        d = k.b - 0.1 * self.h
-        return self.seat(union(bowl, rect(0.55 * w, d, 0.55 * w + t, k.H), rect(0.55 * w + 2.1 * t, d, 0.55 * w + 3.1 * t, k.H), rect(0.42 * w, k.H - t * 0.8, 0.55 * w + 3.1 * t, k.H)))
+        k = self.k
+        t = {"serif": max(0.6 * k.S, k.T), "wedge": 0.55 * k.S}.get(k.style, 0.85 * k.S)
+        top, low, cut = k.H, k.b - 0.13 * self.h, k.y(0.43)
+        r = (top - cut) / 2
+        gap = max(0.95 * t, 0.07 * self.h)
+        x = max(0.62 * r, 0.3 * self.h) if k.style != "wedge" else 0.24 * self.h
+        bowl = union(clip(ellipse(x, cut + r, x, r), x1=x + 1), rect(x, cut, x + 0.6 * t + 0.06 * self.h, top))
+        first = bowl.bounds[2]
+        end = first + gap + t
+        if k.style == "ink":
+            pen, y = Nib(t, t, "round"), top - t / 2
+            poles = [stroke(parse(f"M {c} {y} C {c + 0.1 * t} {y - 0.4 * self.h} {c - 0.1 * t} {y - 0.7 * self.h} {c} {low + t / 2}"), pen) for c in (first - t / 2, end - t / 2)]
+            return self.seat(union(bowl, *poles, stroke(parse(f"M {x} {y} L {end - t / 2} {y}"), pen)))
+        bar = max(k.T, 0.55 * t) if k.style != "sans" else 0.9 * t
+        return self.seat(union(bowl, rect(first - t, low, first, top), rect(end - t, low, end, top), rect(x, top - bar, end, top)))
 
     def currency_ring(self):
         r, t, y = 0.24 * self.h, self.t * 0.85, self.mid
@@ -236,17 +329,24 @@ class Symbols:
         return self.seat(subtract(union(ellipse(0, y, r), *arms), ellipse(0, y, r - t)))
 
     def dagger(self, double=False):
-        t = self.t
-        w = 0.21 * self.h
-        path = [polygon([(-0.55 * t, self.k.H), (0.55 * t, self.k.H), (0.38 * t, self.mid), (0.55 * t if double else 0.2 * t, self.k.b - 0.12 * self.h), (-0.55 * t if double else -0.2 * t, self.k.b - 0.12 * self.h), (-0.38 * t, self.mid)])]
-        for v in ((0.7, 0.18) if double else (0.7,)):
-            path.append(self.k.bar(-w, w, self.k.y(v), 0.8 * t))
+        """A cross whose arms narrow to the middle."""
+        k, t = self.k, self.t
+        w, low = 0.2 * self.h, k.b - 0.13 * self.h
+        if k.style == "ink":
+            path = [k.post(0, low, k.H)]
+            return self.seat(union(affine(path[0], a=0.8), *(k.bar(-w, w, k.y(v), 0.85 * t) for v in ((0.7, 0.18) if double else (0.7,)))))
+        a, b = 0.58 * t, 0.34 * t
+        cross = k.y(0.7)
+        foot = (a, low) if double else (0.16 * t, low)
+        path = [polygon([(-a, k.H), (a, k.H), (b, cross), (b, self.mid if double else cross), foot, (-foot[0], low), (-b, self.mid if double else cross), (-b, cross)])]
+        a, b = 0.5 * t, 0.32 * t
+        for y in ((cross, k.H + low - cross) if double else (cross,)):
+            path.append(polygon([(-w, y - a), (0, y - b), (w, y - a), (w, y + a), (0, y + b), (-w, y + a)]))
         return self.seat(union(*path))
 
     def permille(self):
         path, w = self.g("%")
         # the lower right ring of the percent sign, once more
-        from .geometry import contours
         x0, y0, x1, y1 = path.bounds
         rings = [c for c in contours(path) if c.bounds[0] > x0 + 0.45 * (x1 - x0) and c.bounds[3] < y0 + 0.62 * (y1 - y0)]
         if not rings:
@@ -324,7 +424,7 @@ class Symbols:
         dots = [ellipse(r * math.cos(a * math.pi / 6), y + r * math.sin(a * math.pi / 6), d) for a in range(12)]
         return self.seat(combine(*dots))
 
-    def colon(self, char="꞉"):
+    def colon(self):
         d = self.dot(0.95)
         H = self.dot_line()
         r = d.bounds[3]
@@ -347,40 +447,56 @@ class Symbols:
 
     def centered_dot(self):
         y = 0.52 * self.s.small.H if self.s.small.kind == "lc" else self.mid
-        return self.seat(move(self.dot(), 0, y), 0.07 * self.h)
+        dot = self.dot()
+        if self.s.has("."):
+            # the font's own full stop, raised
+            dot = self.s.path(".")
+            x, middle = center(dot)
+            dot = move(dot, -x, -middle)
+        return self.seat(move(dot, 0, y), 0.07 * self.h)
 
     def catalan_dot(self):
         """The dot of l·l, spaced to sit between the two."""
         path, _ = self.g("·")
         return self.seat(path, 0.05 * self.h)
 
-    def plus(self, w=0.25):
-        t, y = self.t * 0.85, self.k.y(0.42)
-        r = w * self.h
+    def plus(self, size=1.0):
+        r, t, y = self.plus_size
+        r *= size
         return self.seat(union(self.k.bar(-r, r, y, t), stroke(parse(f"M 0 {y - r} L 0 {y + r}"), Nib(t, t, self.k.nib.cap))))
 
-    def minus(self, w=0.25, y=0.42):
-        r = w * self.h
-        return self.seat(self.k.bar(-r, r, self.k.y(y), self.t * 0.85))
+    def beside_plus(self, path):
+        """Give a sign the width of the plus sign of the font."""
+        if self.k.style == "ink" or not self.s.has("+"):
+            return self.seat(path)
+        w = max(self.s.advance("+"), path.bounds[2] - path.bounds[0] + 0.08 * self.h)
+        return move(path, w / 2 - center(path)[0]), w
+
+    def minus(self):
+        r, t, y = self.plus_size
+        return self.beside_plus(self.k.bar(-r, r, y, t))
 
     def plus_minus(self):
-        path, w = self.plus()
-        t = self.t * 0.85
-        return union(move(path, 0, 0.1 * self.h), self.k.bar(path.bounds[0], path.bounds[2], self.k.b + t / 2, t)), w
+        r, t, y = self.plus_size
+        gap = 0.55 * r
+        lift = max(0, self.k.b + t + gap - (y - r)) if not self.drop else 0.1 * self.h
+        path = union(self.k.bar(-r, r, y + lift, t), stroke(parse(f"M 0 {y + lift - r} L 0 {y + lift + r}"), Nib(t, t, self.k.nib.cap)))
+        return self.beside_plus(combine(path, self.k.bar(-r, r, max(self.k.b, y + lift - r - gap - t) + t / 2, t)))
 
     def times(self):
-        r, y = 0.2 * self.h, self.k.y(0.42)
-        t = self.t * 0.85
-        return self.seat(union(*(stroke(parse(f"M {-r} {y - s * r} L {r} {y + s * r}"), Nib(t, t, self.k.nib.cap)) for s in (-1, 1))))
+        r, t, y = self.plus_size
+        r *= 0.74 if self.k.style != "ink" else 0.8
+        return self.beside_plus(union(*(stroke(parse(f"M {-r} {y - s * r} L {r} {y + s * r}"), Nib(t, t, self.k.nib.cap)) for s in (-1, 1))))
 
     def divide(self):
         path, w = self.minus()
-        d, x, y = self.dot(0.8), w / 2, self.k.y(0.42)
+        d, x, y = self.dot(0.8), center(path)[0], self.plus_size[2]
         return combine(path, move(d, x, y + 0.2 * self.h), move(d, x, y - 0.2 * self.h)), w
 
     def logical_not(self):
-        r, y, t = 0.25 * self.h, self.k.y(0.46), self.t * 0.85
-        return self.seat(union(self.k.bar(-r, r, y, t), rect(r - t, y - 0.2 * self.h, r, y)))
+        r, t, y = self.plus_size
+        y += 0.2 * r
+        return self.beside_plus(union(self.k.bar(-r, r, y, t), rect(r - t, y - 0.75 * r, r, y + t / 2) if self.k.style != "ink" else stroke(parse(f"M {r} {y} L {r} {y - 0.8 * r}"), Nib(t, t, "round"))))
 
     def degree(self):
         ring = self.m[M.RING]
@@ -388,10 +504,10 @@ class Symbols:
         return self.seat(move(ring, 0, self.k.H - ring.bounds[3]))
 
     def broken_bar(self):
-        t = max(self.k.T, 0.5 * self.t) if self.k.style != "wedge" else 0.4 * self.k.S
-        d, u = self.k.b - 0.2 * self.h, self.k.H + 0.1 * self.h
-        m = (d + u) / 2
-        return self.seat(combine(rect(0, d, t, m - 0.08 * self.h), rect(0, m + 0.08 * self.h, t, u)), 0.16 * self.h)
+        path, w = self.g("|")
+        _, d, _, u = path.bounds
+        m, gap = (d + u) / 2, 0.075 * self.h
+        return combine(clip(path, y1=m - gap), clip(path, y0=m + gap)), w
 
     def primes(self, count):
         # steeper than an acute accent, and tapering to its foot
@@ -406,7 +522,9 @@ class Symbols:
 
     def infinity(self):
         """Two bowls and one crossing: an 8 lying down."""
-        r, x, y, t = 0.2 * self.h, 0.27 * self.h, self.k.y(0.42), 0.85 * self.t
+        r, x = 0.2 * self.h, 0.27 * self.h
+        _, t, y = self.plus_size
+        t *= 0.9
         half = f"C {0.1 * self.h} {y + 0.12 * self.h} {0.16 * self.h} {y + r} {x + 0.02 * self.h} {y + r} C {x + 0.14 * self.h} {y + r} {x + 0.21 * self.h} {y + 0.6 * r} {x + 0.21 * self.h} {y} C {x + 0.21 * self.h} {y - 0.6 * r} {x + 0.14 * self.h} {y - r} {x + 0.02 * self.h} {y - r} C {0.16 * self.h} {y - r} {0.1 * self.h} {y - 0.12 * self.h} 0 {y}"
         right = stroke(parse(f"M 0 {y} {half}"), Nib(t, t, "round"))
         return self.seat(union(right, affine(right, a=-1)))
@@ -444,7 +562,21 @@ class Symbols:
     def dollar(self):
         path = self.k.g("S")
         x, e = center(path)[0], 0.12 * self.h
+        if self.drop:
+            # on the rod the S already has
+            x, y0, y1 = self.rod_of(path)
+            return union(path, self.staff(x, self.k.b - e, self.k.H + e)), self.k.w("S")
         return union(path, stroke(parse(f"M {x} {self.k.b - e} L {x} {self.k.H + e}"), Nib(self.t * 0.8, self.t * 0.8, self.k.nib.cap))), self.k.w("S")
+
+    def rod_of(self, path):
+        """Where the longest upright hairline of an ornate letter stands."""
+        x0, y0, x1, y1 = path.bounds
+        best = (0, center(path)[0])
+        for i in range(1, 200):
+            x = x0 + (x1 - x0) * i / 200
+            for a, b in spans(path, x, 0):
+                best = max(best, (b - a, x))
+        return best[1], y0, y1
 
     def at_sign(self):
         a = self.s.small.g("a")
@@ -482,25 +614,25 @@ SIMPLE = {
     "‐": Symbols.like_hyphen, "‑": Symbols.like_hyphen, "˗": Symbols.like_hyphen,
     "·": Symbols.centered_dot, "‧": Symbols.centered_dot, "•": lambda s: s.seat(ellipse(0, s.k.y(0.45), 0.16 * s.h)),
     "…": Symbols.ellipsis, "′": lambda s: s.primes(1), "″": lambda s: s.primes(2), "ʹ": lambda s: s.primes(1), "ʺ": lambda s: s.primes(2),
-    "¢": Symbols.cent, "£": Symbols.pound, "₤": lambda s: s.pound((0.38, 0.55)), "¤": Symbols.currency_ring, "¥": lambda s: s.barred("Y", 0.22, 0.4, over=0.02),
+    "¢": Symbols.cent, "£": Symbols.pound, "₤": Symbols.lira, "¤": Symbols.currency_ring, "¥": lambda s: s.barred("Y", 0.22, 0.4, over=0.02),
     "€": lambda s: s.barred("C", 0.4, 0.6, x=0.72), "₣": lambda s: s.barred("F", 0.22, x=0.6), "₦": lambda s: s.barred("N", 0.4, 0.6, over=0.06),
-    "₱": lambda s: s.barred("P", 0.66, 0.84, over=0.08), "₽": lambda s: s.barred("P", 0.22, x=0.7), "₧": Symbols.pesetas, "₺": Symbols.turkish_lira,
+    "₱": lambda s: s.barred("P", 0.62, 0.79, over=0.08), "₽": lambda s: s.barred("P", 0.22, x=0.7), "₧": Symbols.pesetas, "₺": Symbols.turkish_lira,
     "₫": lambda s: s.dong(), "№": Symbols.numero, "ℓ": lambda s: s.script_l(),
     "§": Symbols.section, "µ": Symbols.micro, "¶": Symbols.pilcrow, "©": lambda s: s.circled("C"), "®": lambda s: s.circled("R"), "™": Symbols.trademark,
     "¦": Symbols.broken_bar, "|": lambda s: s.pipe(), "‖": lambda s: s.pipe(2), "¬": Symbols.logical_not, "°": Symbols.degree, "±": Symbols.plus_minus,
     "∞": Symbols.infinity,
-    "+": Symbols.plus, "−": Symbols.minus, "×": Symbols.times, "÷": Symbols.divide, "˖": lambda s: s.plus(w=0.14),
+    "+": Symbols.plus, "−": Symbols.minus, "×": Symbols.times, "÷": Symbols.divide, "˖": lambda s: s.plus(0.56),
     "†": Symbols.dagger, "‡": lambda s: s.dagger(True), "‰": Symbols.permille,
     "/": _strokes("M 0 -.08 L .8 1.08"), "\\": _strokes("M 0 1.08 L .8 -.08"), "⁄": _strokes("M 0 0 L .8 1"), "∕": _strokes("M 0 0 L .8 1"),
     "<": _strokes("M .8 0 L 0 .5", "M 0 .5 L .8 1", y0=0.15, y1=0.7), ">": _strokes("M 0 0 L .8 .5", "M .8 .5 L 0 1", y0=0.15, y1=0.7),
     "=": _strokes("M 0 0 L .85 0", "M 0 1 L .85 1", y0=0.32, y1=0.54), "꞊": _strokes("M 0 0 L .55 0", "M 0 1 L .55 1", y0=0.25, y1=0.47),
     "⸗": _strokes("M 0 0 L .5 .5", "M 0 .9 L .5 1.4", y0=0.18, y1=0.42),
-    "[": _strokes("M .5 1.05 L 0 1.05", "M 0 1.12 L 0 -.12", "M 0 -.05 L .5 -.05", w=0.45), "]": _strokes("M 0 1.05 L .5 1.05", "M .5 1.12 L .5 -.12", "M .5 -.05 L 0 -.05", w=0.45),
+    "[": _strokes("M .5 1.08 L 0 1.08", "M 0 1.08 L 0 -.08", "M 0 -.08 L .5 -.08", w=0.45), "]": _strokes("M 0 1.08 L .5 1.08", "M .5 1.08 L .5 -.08", "M .5 -.08 L 0 -.08", w=0.45),
     "{": _strokes("M .55 1.08 C .1 1.08 .5 .56 0 .5", "M 0 .5 C .5 .44 .1 -.08 .55 -.08", w=0.5), "}": _strokes("M 0 1.08 C .45 1.08 .05 .56 .55 .5", "M .55 .5 C .05 .44 .45 -.08 0 -.08", w=0.5),
     "^": _strokes("M 0 0 L .4 1", "M .4 1 L .8 0", y0=0.6, y1=1.0), "~": _strokes("M 0 .2 C .15 .9 .3 .9 .45 .5 C .6 .1 .75 .1 .9 .8", y0=0.34, y1=0.54),
     "_": lambda s: (s.k.bar(0, 0.6 * s.h, s.k.b - 0.12 * s.h, s.t * 0.7), 0.6 * s.h), "#": Symbols.hash, "$": Symbols.dollar, "@": Symbols.at_sign,
     "ʾ": lambda s: s.half_ring(True), "ʿ": lambda s: s.half_ring(False),
-    "ː": Symbols.length_mark, "ˑ": lambda s: s.length_mark(True), "꞉": Symbols.colon,
+    "ː": Symbols.length_mark, "ˑ": lambda s: s.length_mark(True), "꞉": lambda s: s.g(":"),
     "Ꞌ": lambda s: s.saltillo(True), "ꞌ": lambda s: s.saltillo(False),
     "ǀ": Symbols.click, "ǁ": lambda s: s.click(2), "ǂ": lambda s: s.click(cross=True), "ǃ": lambda s: s.g("!"), "ʘ": Symbols.bullseye,
     "⁊": lambda s: s.tironian(), "◌": Symbols.dotted_circle,
@@ -529,14 +661,17 @@ def _dong(self):
 
 def _script_l(self):
     k = self.k
-    return self.seat(k.draw(0.5 * k.Dw, ("M .0 .3 C .5 .5 1 .75 1 .9 C 1 1 .85 1.02 .7 .98 C .4 .9 .3 .5 .3 .25 C .3 .05 .5 0 .65 0 C .8 0 .95 .08 1 .2", {}), nib=k.thin))
+    pen = Nib(min(k.thin.thick, (0.125 if k.style == "wedge" else 0.14) * self.h), min(k.thin.thin, 0.115 * self.h), k.nib.cap)
+    # a heavy one is wider, to keep its loop open
+    width = max(0.5 * k.Dw, (0.46 if k.style == "wedge" else 0.4) * self.h) + 2.4 * max(0, pen.thick - 0.115 * self.h)
+    return self.seat(k.draw(width, ("M .0 .3 C .5 .5 1 .75 1 .9 C 1 1 .85 1.02 .7 .98 C .4 .9 .3 .5 .3 .25 C .3 .05 .5 0 .65 0 C .8 0 .95 .08 1 .2", {}), nib=pen))
 
 
 def _tironian(self):
     k = self.k
     w = 0.62 * k.Dw
     low = -0.2 * self.h
-    return self.seat(union(k.draw(w, "M 0 1 L 1 1", top=0.72 * k.H), stroke(parse(f"M {w - k.S * 0.5} {0.72 * k.H - k.T * 0.5} C {w - 0.6 * k.S} {0.4 * k.H} {0.45 * w} {0.2 * k.H} {0.3 * w} {low}"), k.nib, [1, 0.8])))
+    return self.seat(union(k.draw(w, "M 0 1 L 1 1", top=0.72 * k.H), stroke(parse(f"M {w - k.S * 0.5} {0.72 * k.H - (k.S / 2 if k.style == 'ink' else 0)} C {w - 0.5 * k.S} {0.4 * k.H} {0.45 * w} {0.2 * k.H} {0.3 * w} {low}"), k.nib, [1, 0.8])))
 
 
 Symbols.half_ring, Symbols.pipe, Symbols.dong, Symbols.script_l, Symbols.tironian = _half_ring, _pipe, _dong, _script_l, _tironian

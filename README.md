@@ -100,9 +100,10 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Mr Eaves: `Á Â Ä Å Ç È É Ê Ë Í Î Ï Ñ Ò Ó Ô Ö Ø Ü` had no accents, `Þ` and `þ` were swapped, `ß` was an S and `|` an l.
 - Dungeon Drop Case: all accented letters were shown without their accents, and `ß` was an s.
 - Nodesto: `È É è é` are redrawn. Italic and Bold had none of the accents, Bold Italic only those on the lowercase, and the accents of the regular had a spike.
-- Scaly Sans: `¨` was a full stop.
+- Scaly Sans: `¨` was a full stop. In the Regular, Italic and Bold Italic, `€` was as low as a small letter; it now matches the figures.
 - Scaly Sans Caps: the line height was zero on macOS, `∞` was a multiplication sign, `∕` was half as high as it should be, and the two strokes of `˝` touched.
 - Scaly Sans Caps Bold and Bold Italic: the accents touched the letters, and the ring of `Å å` was filled in. They now have the same room as in the regular.
+- The cedilla in `Ş Ţ` and the like is the one of the font’s own `ç`, where it has one.
 - Nodesto: `˜` stands at the height of an accent instead of in the middle of the line.
 
 **Taken over from Homebrewery**
@@ -113,7 +114,6 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Nodesto, not from Homebrewery: kerning for pairs that would touch in that spacing, such as `TT`, `YV`, `T?` and three dots in a row. The `…` no longer covers the letter beside it, which it did in the original too.
 - Solbera Imitation: the capitals have an even size and height. They reach a little into the margin when used as a drop cap, and keep their distance inside a word in software that applies kerning.
 - Scaly Sans: figures have full height and equal widths, so columns of numbers line up. The old-style figures are still there as the OpenType feature `onum`. The italic figures have the slant of the letters.
-- Scaly Sans and Scaly Sans Caps: a better cedilla in `¸ Ş Ţ` and the like, and in Scaly Sans Caps `Ç`.
 - All small-cap fonts: `¡ ¿` stand on the line, like the capitals beside them.
 
 Left out: their Bookinsanity Bold Italic, which is the Bold slanted by computer, while the one here was drawn as an italic.
