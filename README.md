@@ -10,6 +10,8 @@
 
 Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
 
+**For websites**, download [the same 25 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet.
+
 ## Extended Latin fork
 
 This fork extends all 23 original fonts from 56-190 characters to about 1,090, so that they can set every Latin-script language. `tools/check.py` shapes the alphabets of the 894 Latin-script languages that have one listed in Google Fonts' [language database](https://github.com/googlefonts/lang); all of them pass in every font. Upstream, the same alphabets were complete for 129 to 191 languages, depending on the font.
@@ -129,7 +131,7 @@ python tools/build.py
 python tools/check.py
 ```
 
-The website is in `site/`. `tools/site.py` builds it into `_site/`, with web fonts and the zip made from the finished fonts, and GitHub Actions publishes it on every push to `master`:
+The website is in `site/`. `tools/site.py` builds it into `_site/`, with web fonts and both zips made from the finished fonts, and GitHub Actions publishes it on every push to `master`:
 
 ```bash
 pip install -r tools/requirements-site.txt

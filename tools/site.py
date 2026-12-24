@@ -16,6 +16,7 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "_site"
 ZIP = "dnd-fonts-extended-latin.zip"
+WEB_ZIP = "dnd-fonts-extended-latin-woff2.zip"
 
 # folder: name in CSS
 FAMILIES = {
@@ -41,7 +42,7 @@ FACE = """@font-face {{
 
 def webfont(source, target):
     """Write a WOFF2 copy of the font."""
-    font = TTFont(source)
+    font = TTFont(source, recalcTimestamp=False)
     font.flavor = "woff2"
     target.parent.mkdir(parents=True, exist_ok=True)
     font.save(target)
@@ -53,6 +54,15 @@ def archive(target):
         for folder in FAMILIES:
             for path in sorted((ROOT / folder).glob("*.otf")):
                 pack.write(path, f"{folder}/{path.name}")
+
+
+def web_archive(target):
+    """The web fonts with their stylesheet, for use on other websites."""
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as pack:
+        pack.write(ROOT / "LICENSE", "LICENSE.txt")
+        pack.write(OUT / "fonts.css", "fonts.css")
+        for path in sorted((OUT / "fonts").glob("*.woff2")):
+            pack.write(path, f"fonts/{path.name}", zipfile.ZIP_STORED)
 
 
 def main():
@@ -75,7 +85,9 @@ def main():
 
     (OUT / "fonts.css").write_text("\n".join(faces), "utf-8")
     archive(OUT / ZIP)
-    print(f"{len(faces)} fonts, zip {(OUT / ZIP).stat().st_size / 1e6:.1f} MB")
+    web_archive(OUT / WEB_ZIP)
+    sizes = ", ".join(f"{name} {(OUT / name).stat().st_size / 1e6:.1f} MB" for name in (ZIP, WEB_ZIP))
+    print(f"{len(faces)} fonts, {sizes}")
 
 
 if __name__ == "__main__":
