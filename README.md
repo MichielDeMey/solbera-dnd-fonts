@@ -129,6 +129,8 @@ Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`
 
 This is a copy of Solbera's CC-BY-SA-4.0 fonts taken from [his Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/3vpphx/5e_font_package_embeddable_cc_edition/), combined with Ryrok's fixes from [this Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/4loka0/fixed_versions_of_solberas_fonts/) and fixes and additions by [Ners](https://www.reddit.com/r/UnearthedArcana/comments/71wzc2/new_indesign_template_and_open_source_fonts/) ("Remake") with some minor adjustment made by [LUCASTUCIOUS](http://github.com/lucastucious).
 
+The extended Latin characters, the Mr Eaves Bold, the hinting and the repairs [listed above](#all-changes) are by [Michiel De Mey](https://github.com/MichielDeMey).
+
 The following table contains names and usage details:
 
 | Original Font          | Solbera's/Ners' Font         | [Usage](http://taxidermicowlbear.weebly.com/dd-fonts.html) |
