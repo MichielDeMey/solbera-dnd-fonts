@@ -194,6 +194,30 @@ class Symbols:
         upper = move(half, 0, self.k.H - 0.62 * self.h)
         return self.seat(union(lower, upper))
 
+    def micro(self):
+        """The small u with its first stem drawn down below the line."""
+        k = self.s.small
+        if self.drop and k.kind != "lc":
+            return self.seat(ornate.draw(ornate.micro, self.k), 0.06 * self.h)
+        path = k.g("u")
+        edges = k.stem(path, 0.6)
+        if k.kind == "lc":
+            # the end of the stem of p, as wide as the stem of u
+            p, low = k.g("p"), -0.05 * k.H
+            p0, p1 = k.stem(p, low / k.H)
+            x0, x1 = edges
+            size = (x1 - x0) / (p1 - p0)
+            return union(path, affine(clip(p, y1=low), a=size, e=x0 - size * p0), rect(x0, low - 1, x1, 0.5 * k.H)), k.w("u")
+        if k.style == "ink":
+            return union(path, k.post(sum(edges) / 2, k.desc, k.y(0.7))), k.w("u")
+
+        def leg(x0, x1, y):
+            c, size = (x0 + x1) / 2, (x1 - x0) / k.S
+            serif = k.serif(c, y)
+            return union(rect(x0, y, x1, k.y(0.6)), affine(serif, a=size, e=c - size * c) if serif else None)
+
+        return union(path, leg(*edges, k.desc), leg(*k.stem(path, 0.6, -1), k.b)), k.w("u")
+
     def pilcrow(self):
         k, w = self.k, 0.62 * self.h
         t = max(0.45 * k.S, k.T)
@@ -444,7 +468,7 @@ SIMPLE = {
     "€": lambda s: s.barred("C", 0.4, 0.6, x=0.72), "₣": lambda s: s.barred("F", 0.22, x=0.6), "₦": lambda s: s.barred("N", 0.4, 0.6, over=0.06),
     "₱": lambda s: s.barred("P", 0.66, 0.84, over=0.08), "₽": lambda s: s.barred("P", 0.22, x=0.7), "₧": Symbols.pesetas, "₺": Symbols.turkish_lira,
     "₫": lambda s: s.dong(), "№": Symbols.numero, "ℓ": lambda s: s.script_l(),
-    "§": Symbols.section, "¶": Symbols.pilcrow, "©": lambda s: s.circled("C"), "®": lambda s: s.circled("R"), "™": Symbols.trademark,
+    "§": Symbols.section, "µ": Symbols.micro, "¶": Symbols.pilcrow, "©": lambda s: s.circled("C"), "®": lambda s: s.circled("R"), "™": Symbols.trademark,
     "¦": Symbols.broken_bar, "|": lambda s: s.pipe(), "‖": lambda s: s.pipe(2), "¬": Symbols.logical_not, "°": Symbols.degree, "±": Symbols.plus_minus,
     "+": Symbols.plus, "−": Symbols.minus, "×": Symbols.times, "÷": Symbols.divide, "˖": lambda s: s.plus(w=0.14),
     "†": Symbols.dagger, "‡": lambda s: s.dagger(True), "‰": Symbols.permille,
