@@ -2,9 +2,77 @@
 
 ![Samples of all eight families in Czech, Polish, Turkish, Vietnamese, Hausa, Ewe, Latvian, Yoruba and more](preview.png)
 
+## Download
+
+**[Download all fonts as a zip](https://github.com/MichielDeMey/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (24 OpenType fonts in 8 families), or see [all releases](https://github.com/MichielDeMey/solbera-dnd-fonts/releases).
+
+Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
+
 ## Extended Latin fork
 
 This fork extends all 23 original fonts from 56-190 characters to about 1,090, so that they can set every Latin-script language. `tools/check.py` shapes the alphabets of the 894 Latin-script languages that have one listed in Google Fonts' [language database](https://github.com/googlefonts/lang); all of them pass in every font. Upstream, the same alphabets were complete for 129 to 191 languages, depending on the font.
+
+### What changed, per font
+
+Before and after for each family. Dashed boxes are characters the original font did not have.
+
+<details>
+<summary><b>Bookinsanity</b>: New characters and hinting</summary>
+
+![Bookinsanity before and after](previews/bookinsanity.png)
+
+</details>
+
+<details>
+<summary><b>Scaly Sans</b>: New characters, a repaired <code>¨</code> and hinting</summary>
+
+![Scaly Sans before and after](previews/scaly-sans.png)
+
+</details>
+
+<details>
+<summary><b>Scaly Sans Caps</b>: New characters, a repaired line height and hinting</summary>
+
+![Scaly Sans Caps before and after](previews/scaly-sans-caps.png)
+
+</details>
+
+<details>
+<summary><b>Mr Eaves</b>: New Bold, new characters, repaired accents and hinting</summary>
+
+![Mr Eaves before and after](previews/mr-eaves.png)
+
+</details>
+
+<details>
+<summary><b>Nodesto Caps Condensed</b>: New characters, repaired <code>È É è é</code> and hinting</summary>
+
+![Nodesto Caps Condensed before and after](previews/nodesto-caps-condensed.png)
+
+</details>
+
+<details>
+<summary><b>Zatanna Misdirection</b>: New characters and hinting</summary>
+
+![Zatanna Misdirection before and after](previews/zatanna-misdirection.png)
+
+</details>
+
+<details>
+<summary><b>Dungeon Drop Case</b>: New ornamented figures and capitals, repaired accents and hinting</summary>
+
+![Dungeon Drop Case before and after](previews/dungeon-drop-case.png)
+
+</details>
+
+<details>
+<summary><b>Solbera Imitation</b>: New ornamented figures and capitals, and hinting</summary>
+
+![Solbera Imitation before and after](previews/solbera-imitation.png)
+
+</details>
+
+### All changes
 
 **Added**
 
