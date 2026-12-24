@@ -15,7 +15,7 @@ from dndfonts.web import FAMILIES, webfonts
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "_package"
 # npm never accepts the same version twice, so this can run ahead of the version in the fonts
-VERSION = "4.3.4"
+VERSION = "4.3.5"
 
 MANIFEST = {
     "name": "dnd-gent-fonts",

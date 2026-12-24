@@ -17,7 +17,7 @@
    Where Homebrewery's sizes and spacing are taken over, the outline is the original's,
    scaled and moved to where theirs is, with their advance width.
 3. Kerning: upstream pairs are unchanged, unless the config lists them as wrong, and accented
-   letters kern like plain ones.
+   letters kern like plain ones. So do Ø Đ Ł Ŧ Œ and the like, as far as their bar leaves room.
    Where Homebrewery's spacing is taken over, no two letters, figures or signs touch:
    they did not upstream, and they do in Homebrewery's own files.
    Those of a Semibold are halfway between those of its two sources.
@@ -376,6 +376,19 @@ def check(config):
         a, b = kern(font, plain), kern(font, accented)
         if a != b and not (set(accented) & changed and not config.fit):
             problems.append(f"{accented} kerned {b}, {plain} kerned {a}")
+
+    for char, (left, right) in C.KERNED_LIKE.items():
+        drawn = {"Ǿ": "Ø", "ǿ": "ø"}.get(char, char)  # these kern like the original Ø, if there is one
+        if config.fit or ord(drawn) in old_map and drawn not in changed:
+            continue
+        for other in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,’":
+            for pair, plain in ((char + other, right + other), (other + char, other + left)):
+                units, like = kern(font, pair), kern(font, plain)
+                # a bar may keep it from moving as far
+                if units != like and not like < units <= 0:
+                    problems.append(f"{pair} kerned {units}, {plain} kerned {like}")
+    if not config.fit and kern(font, "ŁT") != kern(font, "LT"):
+        problems.append("ŁT is not kerned like LT")
 
     for char in [*C.LETTERS, *C.FIGURES, *C.ASCII_SYMBOLS, *C.SYMBOLS, *C.SUPERIORS, *C.INFERIORS, *C.FRACTIONS]:
         if ord(char) not in new_map:

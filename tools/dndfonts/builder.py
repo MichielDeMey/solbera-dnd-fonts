@@ -4,10 +4,10 @@ from . import charset as C, marks as M
 from .blend import name_semibold
 from .bold import name_bold
 from .compose import Composer, Glyph
-from .features import correct_kerning, extend_kerning, feature_source, install, mark_class
+from .features import correct_kerning, extend_kerning, feature_source, has_kerning, install, kerning, mark_class
 from .geometry import Path, move, skew
 from .source import Source
-from .spacing import room_kerning
+from .spacing import bar_kerning, room_kerning
 from .symbols import Symbols
 from .writer import Writer
 
@@ -157,7 +157,14 @@ def build_font(sources, config, target):
     install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan, oldstyle, reach, before, room))
     if config.kerning:
         correct_kerning(font, {tuple(source.cmap[ord(c)] for c in pair): units for pair, units in config.kerned.items()})
-    extend_kerning(font, inherits)
+    relatives = {}
+    if not config.fit:  # there the kerning is measured, letter by letter
+        named = lambda char: names[char] if char in names else source.cmap[ord(char)]
+        relatives = {names[char]: (named(left), named(right)) for char, (left, right) in C.KERNED_LIKE.items() if char in names and not source.has(char) and names[char] not in inherits}
+    extend_kerning(font, inherits, relatives)
+    if relatives and has_kerning(font):
+        others = [names[c] if c in names else source.cmap[ord(c)] for c in [*C.LETTERS, *C.FIGURES, *C.ASCII_SYMBOLS, *C.PUNCTUATION] if c in names or source.has(c)]
+        correct_kerning(font, bar_kerning(font.getGlyphSet(), lambda a, b: kerning(font, a, b), relatives, others, font["head"].unitsPerEm))
     if config.bold:
         name_bold(font)
     if config.blend:

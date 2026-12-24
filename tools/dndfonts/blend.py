@@ -12,6 +12,7 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib.tables.otBase import ValueRecord
 
 from .bold import add, at, curves, dot, draw_loop, fit_best, runs, slope, sub, tidy, unit
+from .features import kerning
 from .geometry import Path, glyph_path
 
 STEP = 5  # units between samples
@@ -198,22 +199,6 @@ def blended(one, other):
             draw_between(pen, between(ra[0], i, k), between(rb[0], j, l))
         pen.closePath()
     return out
-
-
-def kerning(font, first, second):
-    """What the font adds between two glyphs. The first table that knows the first glyph decides."""
-    for lookup in font["GPOS"].table.LookupList.Lookup:
-        for table in lookup.SubTable if lookup.LookupType == 2 else ():
-            if first not in table.Coverage.glyphs:
-                continue
-            if table.Format == 1:
-                for record in table.PairSet[table.Coverage.glyphs.index(first)].PairValueRecord:
-                    if record.SecondGlyph == second:
-                        return record.Value1.XAdvance if record.Value1 else 0
-                continue
-            record = table.Class1Record[table.ClassDef1.classDefs.get(first, 0)].Class2Record[table.ClassDef2.classDefs.get(second, 0)]
-            return getattr(record.Value1, "XAdvance", 0) if record.Value1 else 0
-    return 0
 
 
 def blend_kerning(font, other, partner):

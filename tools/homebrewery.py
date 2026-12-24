@@ -54,9 +54,12 @@ METRICS = {
     "Nodesto Caps Wide": (NODESTO, (*NODESTO, 0), (1441, 158), False),
     "Solbera Imitation Tweak": ((1606, -212), (1638, -410, 0), (1606, 212), False),
 }
-# How wide the no-break space is there. It should be as wide as the space, but authors
-# place things with it, so their pages would change.
+# How wide the space is there, where it is not as wide as here
+SPACE = {"Nodesto Caps Wide": 305}
+# and the no-break space. It should be as wide as the space, but authors place things
+# with it, so their pages would change.
 NO_BREAK = {
+    **SPACE,
     "Bookinsanity": 872, "Bookinsanity Bold": 360, "Bookinsanity Italic": 387, "Bookinsanity Bold Italic": 360,
     "Scaly Sans": 299, "Scaly Sans Bold": 313, "Scaly Sans Italic": 330, "Scaly Sans Bold Italic": 346,
     "Scaly Sans Caps": 500, "Mr Eaves Small Caps": 345,
@@ -98,19 +101,24 @@ def fit_drop_caps(font):
         metrics[name] = advance, glyph.xMin
 
 
+def set_width(font, name, width):
+    """Change how wide a space is."""
+    font["hmtx"].metrics[name] = width, 0
+    if "CFF " in font:
+        top = font["CFF "].cff.topDictIndex[0]
+        pen = T2CharStringPen(width - top.Private.nominalWidthX, None)
+        top.CharStrings[name] = pen.getCharString(private=top.Private)
+
+
 def export(source, target):
     font = TTFont(source, recalcTimestamp=False)  # the same input gives the same file
     options = Options(layout_features=FEATURES, hinting=False, desubroutinize=True, drop_tables=["FFTM", "DSIG"], name_IDs=["*"], notdef_outline=True, glyph_names=False)
     subsetter = Subsetter(options)
     subsetter.populate(unicodes=UNICODES)
     subsetter.subset(font)
-    if target.stem in NO_BREAK:
-        name = font.getBestCmap()[0xA0]
-        font["hmtx"].metrics[name] = NO_BREAK[target.stem], 0
-        if "CFF " in font:
-            top = font["CFF "].cff.topDictIndex[0]
-            pen = T2CharStringPen(NO_BREAK[target.stem] - top.Private.nominalWidthX, None)
-            top.CharStrings[name] = pen.getCharString(private=top.Private)
+    for code, widths in ((0x20, SPACE), (0xA0, NO_BREAK)):
+        if target.stem in widths:
+            set_width(font, font.getBestCmap()[code], widths[target.stem])
     if "Solbera" in target.stem:
         fit_drop_caps(font)
     hhea, os2 = font["hhea"], font["OS/2"]

@@ -144,8 +144,30 @@ def _merge(new, old):
                 system.FeatureCount = len(system.FeatureIndex)
 
 
+def has_kerning(font):
+    return any(lookup.LookupType == 2 for lookup in font["GPOS"].table.LookupList.Lookup)
+
+
+def kerning(font, first, second):
+    """What the font adds between two glyphs. The first table that knows the first glyph decides."""
+    for lookup in font["GPOS"].table.LookupList.Lookup:
+        for table in lookup.SubTable if lookup.LookupType == 2 else ():
+            if first not in table.Coverage.glyphs:
+                continue
+            if table.Format == 1:
+                for record in table.PairSet[table.Coverage.glyphs.index(first)].PairValueRecord:
+                    if record.SecondGlyph == second:
+                        return record.Value1.XAdvance if record.Value1 else 0
+                continue
+            record = table.Class1Record[table.ClassDef1.classDefs.get(first, 0)].Class2Record[table.ClassDef2.classDefs.get(second, 0)]
+            return getattr(record.Value1, "XAdvance", 0) if record.Value1 else 0
+    return 0
+
+
 def correct_kerning(font, pairs):
     """Put `pairs`, {(first, second): units}, before the kerning the font came with, so that they win."""
+    if not pairs:
+        return
     lookup = next(l for l in font["GPOS"].table.LookupList.Lookup if l.LookupType == 2)
     values = {}
     for pair, units in pairs.items():
@@ -156,14 +178,19 @@ def correct_kerning(font, pairs):
     lookup.SubTableCount = len(lookup.SubTable)
 
 
-def extend_kerning(font, inherits):
-    """Kern each new glyph like the letter it is built on. `inherits`: {new: donor}."""
+def extend_kerning(font, inherits, relatives):
+    """Kern each new glyph like the letter it is built on. `inherits`: {new: donor}.
+
+    `relatives`: {new: (donor, donor)}, for one whose left side and right side are like those of two letters.
+    """
     if "GPOS" not in font or not font["GPOS"].table.LookupList:
         return
     order = font.getReverseGlyphMap()
-    by_donor = {}
-    for glyph, donor in inherits.items():
-        by_donor.setdefault(donor, []).append(glyph)
+    # who kerns like a letter on its left side, as the second of a pair, and on its right side
+    lefts, rights = {}, {}
+    for glyph, (left, right) in (relatives | {glyph: (donor, donor) for glyph, donor in inherits.items()}).items():
+        lefts.setdefault(left, []).append(glyph)
+        rights.setdefault(right, []).append(glyph)
     for lookup in font["GPOS"].table.LookupList.Lookup:
         if lookup.LookupType != 2:
             continue
@@ -175,7 +202,7 @@ def extend_kerning(font, inherits):
                 for pairs in sets.values():
                     seen = {r.SecondGlyph for r in pairs.PairValueRecord}
                     for record in list(pairs.PairValueRecord):
-                        for glyph in by_donor.get(record.SecondGlyph, ()):
+                        for glyph in lefts.get(record.SecondGlyph, ()):
                             if glyph not in seen:
                                 clone = copy.deepcopy(record)
                                 clone.SecondGlyph = glyph
@@ -184,7 +211,7 @@ def extend_kerning(font, inherits):
                     pairs.PairValueRecord.sort(key=lambda r: order[r.SecondGlyph])
                     pairs.PairValueCount = len(pairs.PairValueRecord)
                 for donor in glyphs:
-                    for glyph in by_donor.get(donor, ()):
+                    for glyph in rights.get(donor, ()):
                         if glyph not in already:
                             sets[glyph] = copy.deepcopy(sets[donor])
                 ordered = sorted(sets, key=order.get)
@@ -194,7 +221,7 @@ def extend_kerning(font, inherits):
             elif table.Format == 2:
                 first, second = table.ClassDef1.classDefs, table.ClassDef2.classDefs
                 for donor in glyphs:
-                    for glyph in by_donor.get(donor, ()):
+                    for glyph in rights.get(donor, ()):
                         if glyph not in already:
                             table.Coverage.glyphs.append(glyph)
                             if donor in first:
@@ -202,6 +229,6 @@ def extend_kerning(font, inherits):
                 table.Coverage.glyphs.sort(key=order.get)
                 known = set(second)
                 for donor in known:
-                    for glyph in by_donor.get(donor, ()):
+                    for glyph in lefts.get(donor, ()):
                         if glyph not in known:
                             second[glyph] = second[donor]

@@ -63,3 +63,9 @@ def decompose(char):
     if len(full) < 2 or not all(unicodedata.combining(c) for c in full[1:]):
         return None
     return full[0], [ord(c) for c in full[1:]]
+
+# Letters that no accent leads back to a plain one, and the letters their left and right side kern like
+KERNED_LIKE = {
+    **{char: (base, base) for char, base in zip("ØǾøǿĐđŁłŦŧĦħ", "OOooDdLlTtHh")},
+    "Œ": ("O", "E"), "œ": ("o", "e"),
+}

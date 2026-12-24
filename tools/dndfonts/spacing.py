@@ -11,6 +11,7 @@ import math
 from .geometry import flatten, glyph_path
 
 ROOM = 0.02  # the least distance between two characters, in ems; about what upstream had
+BAR = 0.04  # the distance a bar or slash keeps from a letter that kerning moves towards it, in ems
 STEP = 0.01  # the height of the slices it is measured in, in ems
 GRID = 0.005  # kerning is rounded to this, so that characters of the same shape share a class
 
@@ -60,6 +61,27 @@ def room_kerning(glyphs, families, upm, stretch=1):
             columns.setdefault(second, {})[index] = value
     spread = lambda names: sorted({glyph for name in names for glyph in families[name]})
     return [(spread(firsts[index][1]), spread(names), value) for column, names in _alike(columns) for index, value in column]
+
+
+def bar_kerning(glyphs, kern, relatives, others, upm):
+    """{(first, second): kerning} for letters whose bar or slash would come too close.
+
+    A Ŧ kerns like a T, but its bar meets an o that slips under the arm of a T. Such a
+    pair moves together only until BAR is left between the two, or what their relatives
+    have if that is less. `relatives`: {glyph: (relative on the left, on the right)};
+    `kern`: a function of two glyphs.
+    """
+    donors = {donor for pair in relatives.values() for donor in pair}
+    gap, out = gaps(glyphs, sorted({*relatives, *others, *donors}), upm), {}
+    for glyph, (left, right) in relatives.items():
+        for other in sorted({*relatives, *others}):
+            for pair, plain in (((glyph, other), (right, other)), ((other, glyph), (other, left))):
+                units = kern(*pair)
+                if units < 0 and pair in gap:
+                    room = min(BAR * upm, gap.get(plain, math.inf) + kern(*plain))
+                    if gap[pair] + units < room - 1:
+                        out[pair] = min(0, round(room - gap[pair]))
+    return out
 
 
 def _alike(table):

@@ -90,7 +90,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Modifier letters, quotation marks, guillemets, `¡ ¿ § № ª º ∞`, currency signs, fractions, superscripts, and the ASCII signs some fonts lacked.
 - Language forms: comma-below `ș ț` in Romanian text, `i` with its dot in Turkish and Azerbaijani small caps, `l·l` in Catalan, the real cedilla in Marshallese. Where an app does not pass on the language, stylistic set 1 (`ss01`) turns on the dotted small-cap `i`.
 - Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
-- Accented letters kern like the plain letter, in the fonts that have kerning.
+- Accented letters kern like the plain letter, in the fonts that have kerning. So do `Ø Đ Ł Ŧ Ħ Œ`, as far as their bar leaves room.
 - A Bold for Mr Eaves, which had none. It is drawn from the regular by a script that gives each stroke its own weight (stems gain half, hairlines a third, heights stay), with the curves that still looked wrong redrawn by hand.
 - A Bold Italic for Bookinsanity, as heavy as its Bold: the Bold slanted by 12 degrees, as Homebrewery does. The original one is lighter. It is still here, as Bookinsanity Semibold Italic, the name it already had in font menus.
 - A Semibold for Bookinsanity, to go with that Semibold Italic. Every outline, width and kerning pair is halfway between the Regular and the Bold, as the original Semibold Italic is between the Italic and a slanted Bold. Word and similar programs list it as a family of its own, "Bookinsanity Remake Semibold".
