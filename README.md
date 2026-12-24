@@ -2,6 +2,8 @@
 
 ![Samples of all eight families in Czech, Polish, Turkish, Vietnamese, Hausa, Ewe, Latvian, Yoruba and more](preview.png)
 
+**[See and try all fonts on the website](https://dnd-gent.github.io/solbera-dnd-fonts/)**
+
 ## Download
 
 **[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (24 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
@@ -111,6 +113,14 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r tools/requirements.txt
 python tools/build.py
 python tools/check.py
+```
+
+The website is in `site/`. `tools/site.py` builds it into `_site/`, with web fonts and the zip made from the finished fonts, and GitHub Actions publishes it on every push to `master`:
+
+```bash
+pip install -r tools/requirements-site.txt
+python tools/site.py
+python -m http.server -d _site
 ```
 
 Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the Mr Eaves Bold in `bold.py` with its hand-drawn parts in `redrawn.py`, and per-font settings in `config.py`.

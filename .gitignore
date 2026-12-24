@@ -4,4 +4,6 @@
 #*
 *.swp
 !.gitignore
+!.github
 __pycache__/
+_site/
