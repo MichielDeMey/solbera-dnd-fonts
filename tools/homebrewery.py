@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Build the npm package with the web fonts Homebrewery uses into _package/.
+"""Write the web fonts Homebrewery uses into a checkout of its repository.
 
     pip install -r tools/requirements-site.txt
-    python tools/homebrewery.py
-    npm publish ./_package
+    python tools/homebrewery.py ../homebrewery
 
 The files have the names and line metrics of the fonts Homebrewery had, so its
 stylesheets need no change and no line of text moves up or down. To stay small they
 hold the letters of the European languages, Turkish and Vietnamese, and are not hinted.
 """
 
-import json
-import shutil
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -21,11 +19,8 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
-from dndfonts.writer import VERSION
-
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = ROOT / "_package"
-NAME = "dnd-gent-fonts"
+FOLDER = "themes/fonts/5e"
 
 FILES = {
     **{f"Bookinsanity{s}": f"Bookinsanity/Bookinsanity{s}" for s in ("", " Bold", " Italic", " Bold Italic")},
@@ -114,34 +109,13 @@ def export(source, target):
     return target.name, len(font.getBestCmap()), target.stat().st_size
 
 
-def package_version():
-    """The font version 4.100 is 4.1.0 on npm."""
-    major, minor = VERSION.split(".")
-    return f"{major}.{minor[0]}.{int(minor[1:])}"
-
-
 def main():
-    shutil.rmtree(PACKAGE, ignore_errors=True)
-    shutil.copytree(ROOT / "tools" / "package", PACKAGE)
-    folder = PACKAGE / "fonts"
-    folder.mkdir()
-    manifest = {
-        "name": NAME,
-        "version": package_version(),
-        "description": "Solbera's D&D 5e fonts as web fonts for Homebrewery, with accented letters",
-        "keywords": ["dnd", "fonts", "homebrewery", "webfont", "woff2"],
-        "homepage": "https://dnd-gent.github.io/solbera-dnd-fonts/",
-        "repository": {"type": "git", "url": "git+https://github.com/dnd-gent/solbera-dnd-fonts.git"},
-        "license": "CC-BY-SA-4.0",
-        "files": ["fonts"],
-    }
-    (PACKAGE / "package.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    folder = Path(sys.argv[1]) / FOLDER
     with ProcessPoolExecutor() as pool:
         jobs = [pool.submit(export, ROOT / f"{ours}.otf", folder / f"{theirs}.woff2") for theirs, ours in FILES.items()]
         for job in jobs:
             name, count, size = job.result()
             print(f"{name}: {count} characters, {size / 1024:.0f} KB")
-    print(f"{NAME} {manifest['version']} in {PACKAGE}")
 
 
 if __name__ == "__main__":

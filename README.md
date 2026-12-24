@@ -10,7 +10,11 @@
 
 Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
 
-**For websites**, download [the same 25 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet.
+**For websites**, download [the same 25 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet. Both are also in the npm package, next to the `.otf` files:
+
+```bash
+npm install dnd-gent-fonts
+```
 
 ## Extended Latin fork
 
@@ -139,7 +143,7 @@ python tools/site.py
 python -m http.server -d _site
 ```
 
-`tools/homebrewery.py` builds the npm package with the web fonts for Homebrewery into `_package/`.
+`tools/package.py` builds the npm package into `_package/`. `tools/homebrewery.py` writes the web fonts for Homebrewery into a checkout of its repository.
 
 Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the sizes and spacing from Homebrewery in `refit.py`, the Mr Eaves Bold in `bold.py` with its hand-drawn parts in `redrawn.py`, and per-font settings in `config.py`.
 
