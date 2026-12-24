@@ -1,6 +1,6 @@
 # Summary
 
-![Samples of all eight families in Czech, Polish, Turkish, Vietnamese, Hausa, Ewe, Latvian, Yoruba and more](preview.png)
+![Samples of all eight families in Czech, Polish, Turkish, Vietnamese, Hausa, Ewe, Latvian, Yoruba and more](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/preview.png)
 
 **[See and try all fonts on the website](https://dnd-gent.github.io/solbera-dnd-fonts/)**
 
@@ -27,56 +27,56 @@ Before and after for each family. Dashed boxes are characters the original font 
 <details>
 <summary><b>Bookinsanity</b>: New characters and hinting</summary>
 
-![Bookinsanity before and after](previews/bookinsanity.png)
+![Bookinsanity before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/bookinsanity.png)
 
 </details>
 
 <details>
 <summary><b>Scaly Sans</b>: New characters, full-height figures, a repaired <code>¨</code> and hinting</summary>
 
-![Scaly Sans before and after](previews/scaly-sans.png)
+![Scaly Sans before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/scaly-sans.png)
 
 </details>
 
 <details>
 <summary><b>Scaly Sans Caps</b>: New characters, a repaired line height and hinting</summary>
 
-![Scaly Sans Caps before and after](previews/scaly-sans-caps.png)
+![Scaly Sans Caps before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/scaly-sans-caps.png)
 
 </details>
 
 <details>
 <summary><b>Mr Eaves</b>: New Bold, new characters, repaired accents and hinting</summary>
 
-![Mr Eaves before and after](previews/mr-eaves.png)
+![Mr Eaves before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/mr-eaves.png)
 
 </details>
 
 <details>
 <summary><b>Nodesto Caps Condensed</b>: New Wide, new characters, better spacing, repaired <code>È É è é</code> and hinting</summary>
 
-![Nodesto Caps Condensed before and after](previews/nodesto-caps-condensed.png)
+![Nodesto Caps Condensed before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/nodesto-caps-condensed.png)
 
 </details>
 
 <details>
 <summary><b>Zatanna Misdirection</b>: New characters and hinting</summary>
 
-![Zatanna Misdirection before and after](previews/zatanna-misdirection.png)
+![Zatanna Misdirection before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/zatanna-misdirection.png)
 
 </details>
 
 <details>
 <summary><b>Dungeon Drop Case</b>: New ornamented figures and capitals, repaired accents and hinting</summary>
 
-![Dungeon Drop Case before and after](previews/dungeon-drop-case.png)
+![Dungeon Drop Case before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/dungeon-drop-case.png)
 
 </details>
 
 <details>
 <summary><b>Solbera Imitation</b>: New ornamented figures and capitals, evened-out letter sizes, and hinting</summary>
 
-![Solbera Imitation before and after](previews/solbera-imitation.png)
+![Solbera Imitation before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/solbera-imitation.png)
 
 </details>
 
