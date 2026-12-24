@@ -10,7 +10,7 @@ from fontTools.ttLib.tables._c_m_a_p import cmap_format_4
 from .geometry import combine, contours
 from .hint import hint_cff, hint_truetype
 
-VERSION = "2.100"
+VERSION = "3.000"
 CREDIT = "Extended Latin: all Latin-script languages (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
 
 
