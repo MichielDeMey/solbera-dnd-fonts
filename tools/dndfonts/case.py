@@ -24,7 +24,7 @@ class Case:
         self.Ow = self.O.bounds[2] - self.O.bounds[0]
         # width unit for drawn letters: a heavy condensed face needs room for counters
         self.Dw = max(self.Ow, 3.3 * self.S) if self.style == "wedge" else self.Ow
-        self.sb = max(self.O.bounds[0], 0.04 * self.H)
+        self.sb = max(self.O.bounds[0], (0.02 if self.style == "wedge" else 0.04) * self.H)
         cap = "round" if self.style == "ink" else "butt"
         self.nib = Nib(self.S, self.T, cap)
         self.thin = Nib(max(self.T, 0.45 * self.S), self.T, cap)

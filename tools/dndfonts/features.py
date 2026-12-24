@@ -25,7 +25,7 @@ def _anchor(point):
     return f"<anchor {round(point[0])} {round(point[1])}>"
 
 
-def feature_source(marks, bases, dotless, romanian, dotted_i, mah, catalan):
+def feature_source(marks, bases, dotless, romanian, dotted_i, mah, catalan, oldstyle, reach, before):
     """`marks`: {glyph: (class, attach, stack)}; `bases`: {glyph: {class: point}}."""
     out = ["languagesystem DFLT dflt;", "languagesystem latn dflt;"]
     languages = []
@@ -73,8 +73,16 @@ feature ccmp {{
     if dotted_i:
         out.append(f"feature ss01 {{ sub {dotted_i[0]} by {dotted_i[1]}; }} ss01;")
 
+    if oldstyle:
+        out.append(f"feature onum {{ {' '.join(f'sub {a} by {b};' for a, b in oldstyle.items())} }} onum;")
+
     for glyph, (kind, attach, _) in marks.items():
         out.append(f"markClass {glyph} {_anchor(attach)} @{CLASSES[kind]};")
+    reach = {k: v for k, v in reach.items() if k}
+    if reach:
+        out.append(f"@BEFORE = [{' '.join(before)}];\nfeature kern {{ lookupflag IgnoreMarks;")
+        out += [f"  pos @BEFORE [{' '.join(sorted(glyphs))}] {room};" for room, glyphs in sorted(reach.items())]
+        out.append("} kern;")
     out.append("feature mark {")
     for kind, name in CLASSES.items():
         if not any(c == kind for c, _, _ in marks.values()):

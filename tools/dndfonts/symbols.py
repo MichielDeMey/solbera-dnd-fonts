@@ -257,8 +257,9 @@ class Symbols:
             return None
         path, w = found
         x0, y0, x1, y1 = path.bounds
-        out = affine(path, a=-1, d=-1, e=w, f=self.s.small.H)
-        return out, w
+        # hangs below the line beside lowercase, stands on it beside capitals
+        top = self.s.small.H if self.s.small.kind == "lc" else y0 + y1
+        return affine(path, a=-1, d=-1, e=w, f=top), w
 
     def question(self):
         k = self.k

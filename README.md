@@ -6,7 +6,7 @@
 
 ## Download
 
-**[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (24 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
+**[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (25 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
 
 Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
 
@@ -26,7 +26,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 </details>
 
 <details>
-<summary><b>Scaly Sans</b>: New characters, a repaired <code>¨</code> and hinting</summary>
+<summary><b>Scaly Sans</b>: New characters, full-height figures, a repaired <code>¨</code> and hinting</summary>
 
 ![Scaly Sans before and after](previews/scaly-sans.png)
 
@@ -47,7 +47,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 </details>
 
 <details>
-<summary><b>Nodesto Caps Condensed</b>: New characters, repaired <code>È É è é</code> and hinting</summary>
+<summary><b>Nodesto Caps Condensed</b>: New Wide, new characters, better spacing, repaired <code>È É è é</code> and hinting</summary>
 
 ![Nodesto Caps Condensed before and after](previews/nodesto-caps-condensed.png)
 
@@ -68,7 +68,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 </details>
 
 <details>
-<summary><b>Solbera Imitation</b>: New ornamented figures and capitals, and hinting</summary>
+<summary><b>Solbera Imitation</b>: New ornamented figures and capitals, evened-out letter sizes, and hinting</summary>
 
 ![Solbera Imitation before and after](previews/solbera-imitation.png)
 
@@ -86,19 +86,32 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
 - Accented letters kern like the plain letter, in the fonts that have kerning.
 - A Bold for Mr Eaves, which had none. It is drawn from the regular by a script that gives each stroke its own weight (stems gain half, hairlines a third, heights stay), with the curves that still looked wrong redrawn by hand.
-- Hinting for old and new characters, for sharper small text. None of the original fonts had any. In FreeType (Linux, Android), edges at 11-26 px measure 1% to 22% sharper on average, depending on the font, though a few fonts lose about 2% at some sizes. Not tried on Windows; macOS ignores hinting.
+- Nodesto Caps Wide: the regular Nodesto stretched to 1.6 times its width, as Homebrewery does.
+- Hinting for old and new characters, for sharper small text. None of the original fonts had any. In FreeType (Linux, Android), edges at 11-26 px measure up to about 20% sharper on average, depending on the font. Some fonts gain nothing, and Solbera Imitation loses about 2%. Not tried on Windows; macOS ignores hinting.
 
 **Fixed**
 
 - Mr Eaves: `Á Â Ä Å Ç È É Ê Ë Í Î Ï Ñ Ò Ó Ô Ö Ø Ü` had no accents, `Þ` and `þ` were swapped, `ß` was an S and `|` an l.
 - Dungeon Drop Case: all accented letters were shown without their accents, and `ß` was an s.
-- Nodesto: `È É è é` are redrawn in Italic, Bold and Bold Italic. Italic and Bold had none of the accents, Bold Italic only those on the lowercase.
+- Nodesto: `È É è é` are redrawn. Italic and Bold had none of the accents, Bold Italic only those on the lowercase, and the accents of the regular had a spike.
 - Scaly Sans: `¨` was a full stop.
 - Scaly Sans Caps: the line height was zero on macOS.
 
+**Taken over from Homebrewery**
+
+[Homebrewery](https://github.com/naturalcrit/homebrewery) improved some of these fonts for its pages. These changes are now in the fonts here too. They make text shorter or longer, so check the line breaks of existing documents.
+
+- Nodesto: the letters and words stand closer together, most of all in the italics, and the regular is 6% narrower. Titles become about 15% shorter in the regular, 8% in the Bold and 25% in the italics.
+- Solbera Imitation: the capitals have an even size and height. They reach a little into the margin when used as a drop cap, and keep their distance inside a word in software that applies kerning.
+- Scaly Sans: figures have full height and equal widths, so columns of numbers line up. The old-style figures are still there as the OpenType feature `onum`. The italic figures have the slant of the letters.
+- Scaly Sans and Scaly Sans Caps: a better cedilla in `¸ Ş Ţ` and the like, and in Scaly Sans Caps `Ç`.
+- All small-cap fonts: `¡ ¿` stand on the line, like the capitals beside them.
+
+Left out: their Bookinsanity Bold Italic, which is the Bold slanted by computer, while the one here was drawn as an italic.
+
 **Unchanged**
 
-File names, family names, and the shape and width of every character not listed under "Fixed". Line spacing on Windows and macOS keeps its values; software that reads the OS/2 typographic metrics (some Linux and Android apps) may now use the Windows line height.
+File names, family names, and the shape and width of every character not listed above. Line spacing on Windows and macOS keeps its values; software that reads the OS/2 typographic metrics (some Linux and Android apps) may now use the Windows line height.
 
 **Limits**
 
@@ -106,7 +119,7 @@ File names, family names, and the shape and width of every character not listed 
 
 **Building**
 
-`sources/` holds the untouched upstream files. The rest is generated from them:
+`sources/` holds the untouched upstream files, and in `sources/Homebrewery` the files the changes above were measured from. The rest is generated from them:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
@@ -123,11 +136,13 @@ python tools/site.py
 python -m http.server -d _site
 ```
 
-Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the Mr Eaves Bold in `bold.py` with its hand-drawn parts in `redrawn.py`, and per-font settings in `config.py`.
+`tools/homebrewery.py` writes the web fonts for Homebrewery into a checkout of its repository.
+
+Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the sizes and spacing from Homebrewery in `refit.py`, the Mr Eaves Bold in `bold.py` with its hand-drawn parts in `redrawn.py`, and per-font settings in `config.py`.
 
 ## Origin
 
-This is a copy of Solbera's CC-BY-SA-4.0 fonts taken from [his Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/3vpphx/5e_font_package_embeddable_cc_edition/), combined with Ryrok's fixes from [this Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/4loka0/fixed_versions_of_solberas_fonts/) and fixes and additions by [Ners](https://www.reddit.com/r/UnearthedArcana/comments/71wzc2/new_indesign_template_and_open_source_fonts/) ("Remake") with some minor adjustment made by [LUCASTUCIOUS](http://github.com/lucastucious).
+This is a copy of Solbera's CC-BY-SA-4.0 fonts taken from [his Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/3vpphx/5e_font_package_embeddable_cc_edition/), combined with Ryrok's fixes from [this Reddit thread](https://www.reddit.com/r/UnearthedArcana/comments/4loka0/fixed_versions_of_solberas_fonts/) and fixes and additions by [Ners](https://www.reddit.com/r/UnearthedArcana/comments/71wzc2/new_indesign_template_and_open_source_fonts/) ("Remake") with some minor adjustment made by [LUCASTUCIOUS](http://github.com/lucastucious). The changes [listed above](#all-changes) as taken over from Homebrewery are by the [Homebrewery contributors](https://github.com/naturalcrit/homebrewery/graphs/contributors).
 
 The extended Latin characters, the Mr Eaves Bold, the hinting and the repairs [listed above](#all-changes) are by [Michiel De Mey](https://github.com/MichielDeMey).
 

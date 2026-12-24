@@ -18,7 +18,10 @@ def build_font(sources, config, target):
     writer = Writer(source)
     slant = config.slant
     lean = lambda path: skew(path, slant) if slant else path
-    lean_point = lambda p: (p[0] + p[1] * slant, p[1])
+    lean_point = lambda p: ((p[0] + p[1] * slant) * config.stretch, p[1])
+
+    for char in source.changed:
+        writer.add(source.cmap[ord(char)], lean(source.path(char)), source.advance(char), ord(char))
 
     # Shapes are all taken from upstream outlines before any glyph is written.
     letters, missing = {}, []
@@ -59,6 +62,10 @@ def build_font(sources, config, target):
             bases[names[char]] = {k: lean_point(p) for k, p in anchors.items()}
 
     _spaces(source, writer, names)
+    oldstyle = {}
+    for char, (path, advance) in source.figures.items():
+        old = source.cmap[ord(char)]
+        oldstyle[writer.add(old + ".lf", lean(path), advance, ord(char))] = old
 
     # Combining marks: one set, drawn at the height of the small letters
     small, table = source.small, source.small_marks
@@ -115,12 +122,24 @@ def build_font(sources, config, target):
         narrow = writer.add("periodcentered.loclCAT", lean(path), advance)
         catalan = (dot, narrow, [names["l"], names["L"]] if names["l"] != names["L"] else [names["l"]])
 
+    # Capitals that reach out to the left, for the margin, make room for it inside a word
+    reach = {}
+    if config.kind == "dropcaps" and source.fit:
+        for name in {names[c] for c in letters}:
+            reach.setdefault(-min(0, round(writer.widths[name][1])), []).append(name)
+
+    before = sorted({names[c] for c in names} | set(bases) | {source.cmap[32]}) if reach else []
+
+    if config.stretch != 1:
+        writer.stretch(config.stretch)
     writer.finish_glyphs()
     font = writer.font
-    install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan))
+    install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan, oldstyle, reach, before))
     extend_kerning(font, inherits)
     if config.bold:
         name_bold(font)
+    if config.family:
+        writer.rename(config.family)
     writer.finish_metrics()
     writer.finish_names()
     writer.save(target)

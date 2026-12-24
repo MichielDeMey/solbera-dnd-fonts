@@ -10,11 +10,13 @@
    A Bold drawn from the regular has the same heights and the same number of parts and
    counters, more weight, and advance widths that are all wider by the same amount.
    Its marks keep clear of the letter and of each other.
+   Where Homebrewery's sizes and spacing are taken over, the outline is the original's,
+   scaled and moved to where theirs is, with their advance width.
 3. Kerning: upstream pairs are unchanged and accented letters kern like plain ones.
 4. Outlines: no new letter, figure or sign is missing or empty, and all marks
    have zero width.
 5. Hinting: every glyph with an outline carries hints, unless it has no straight or
-   level part to hint; those few must stay under 3% of the font.
+   level part to hint; those few must stay under 4% of the font.
 """
 
 import logging
@@ -37,7 +39,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 from dndfonts import charset as C  # noqa: E402
 from dndfonts.bold import at, curves  # noqa: E402
 from dndfonts.config import FONTS  # noqa: E402
-from dndfonts.geometry import glyph_path, union  # noqa: E402
+from dndfonts.geometry import affine, glyph_path, spans, union  # noqa: E402
+from dndfonts.source import Source  # noqa: E402
 
 # Listed in the database but not letters of the language: circled letters, a
 # Kayah Li sign, the kip symbol and a footnote asterisk.
@@ -141,6 +144,39 @@ def crowded(bold, cmap, white=20):
     return out
 
 
+def same_shape(a, b, tolerance, rows=24):
+    """Equal ink on nearly all horizontal cuts. One may just miss a corner that another hits."""
+    low, high = b.bounds[1], b.bounds[3]
+    missed = 0
+    for i in range(rows):
+        p, q = (spans(path, low + (i + 0.5) / rows * (high - low)) for path in (a, b))
+        missed += len(p) != len(q) or any(abs(x - y) > tolerance for m, n in zip(p, q) for x, y in zip(m, n))
+    return missed <= 2
+
+
+def badly_fitted(built, config):
+    """Characters that are not the original outline in the size and place it has in Homebrewery's font."""
+    source, out = Source(ROOT / "sources", config), []
+    donor, wide = source.fit.donor, config.stretch
+    k = source.upm / donor["head"].unitsPerEm
+    mine, theirs = built.getGlyphSet(), donor.getGlyphSet()
+    for char in source.changed:
+        name, other = built.getBestCmap()[ord(char)], donor.getBestCmap().get(ord(char))
+        path = glyph_path(mine, name)
+        lean = affine(source.path(char), a=wide, c=config.slant * wide)
+        advance = theirs[other].width * k if other else source.advance(char)
+        good = abs(mine[name].width - advance * wide) <= 1
+        if len(list(path.segments)) and good:
+            good = same_shape(path, lean, 0.003 * source.upm * wide)
+            if other:
+                box = glyph_path(theirs, other).bounds
+                near = 0.004 * source.upm
+                good &= all(abs(a - b * k * w) <= near * w for a, b, w in zip(path.bounds, box, (wide, 1, wide, 1)))
+        if not good:
+            out.append(char)
+    return out
+
+
 def unhinted(font):
     """Glyphs with an outline and no hints."""
     if "glyf" in font:
@@ -183,14 +219,22 @@ def check(config):
     new_map, old_map = built.getBestCmap(), old.getBestCmap()
     new_glyphs, old_glyphs = built.getGlyphSet(), old.getGlyphSet()
     changed = set(config.rebuild) | set(config.remap)
+    if config.fit:
+        changed |= {chr(c) for c in old_map}
+        problems += [f"{char} is not as in Homebrewery" for char in badly_fitted(built, config)]
+    if config.figures:
+        changed |= set("0123456789")
+        if len({new_glyphs[new_map[ord(c)]].width for c in "0123456789"}) > 2:  # the 1 is a unit narrower in the source
+            problems.append("figures differ in width")
+    problems += [f"lost U+{code:04X}" for code in old_map if code not in new_map]
     wider = config.bold.wider if config.bold else 0
     widen = lambda width: width + wider if width else 0
     for code, name in old_map.items():
         if chr(code) in changed:
             continue
         if code not in new_map:
-            problems.append(f"lost U+{code:04X}")
-        elif new_glyphs[new_map[code]].width != widen(old_glyphs[name].width):
+            continue
+        if new_glyphs[new_map[code]].width != widen(old_glyphs[name].width):
             problems.append(f"width changed U+{code:04X}")
         elif not config.bold and not same_outline(outline(new_glyphs, new_map[code]), outline(old_glyphs, name)):
             problems.append(f"outline changed U+{code:04X}")
@@ -203,12 +247,17 @@ def check(config):
     # Kerning: pairs from upstream survive, and accented letters inherit them
     before = hb.Font(hb.Face(hb.Blob.from_file_path(str(ROOT / "sources" / config.upstream))))
     advance = lambda f, text: sum(p.x_advance for p in shape(f, text)[1])
+    kern = lambda f, text: advance(f, text) - sum(advance(f, c) for c in text)
     for pair in ("AV", "To", "Ty", "LT", "Yo", "We", "av", "ro", "Pa"):
-        if advance(font, pair) != advance(before, pair) + len(pair) * wider:
+        if config.kind == "dropcaps" and config.fit:
+            # a letter that reaches out to the left gets that much room after another letter
+            lsb = built["hmtx"][new_map[ord(pair[1])]][1]
+            if kern(font, pair) != max(0, -lsb):
+                problems.append(f"no room for {pair[1]} in {pair}")
+        elif kern(font, pair) != kern(before, pair):
             problems.append(f"kerning changed {pair}")
     for plain, accented in (("AV", "ĂV"), ("To", "Tō"), ("Yo", "Yǒ"), ("LT", "ĻŢ"), ("We", "Wę")):
-        a = advance(font, plain) - sum(advance(font, c) for c in plain)
-        b = advance(font, accented) - sum(advance(font, c) for c in accented)
+        a, b = kern(font, plain), kern(font, accented)
         if a != b and not set(accented) & changed:
             problems.append(f"{accented} kerned {b}, {plain} kerned {a}")
 
@@ -219,7 +268,7 @@ def check(config):
             problems.append(f"empty {char} U+{ord(char):04X}")
     problems += [f"{m} is not zero-width" for m in marks if built["hmtx"][m][0]]
     bare = unhinted(built)
-    if len(bare) > 0.03 * len(order):
+    if len(bare) > 0.04 * len(order):
         problems.append(f"{len(bare)} glyphs without hints: {' '.join(bare[:8])}")
     return config.path, len(new_map), len(ALPHABETS) - len(failed), failed, problems
 

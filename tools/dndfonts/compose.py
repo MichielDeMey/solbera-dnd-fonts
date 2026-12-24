@@ -75,6 +75,9 @@ class Composer:
             if built is None:
                 return None
             path, advance = built
+            if case.style == "wedge":  # set so tightly that a bar or hook would touch the next letter
+                left, right = max(0, -path.bounds[0]), max(0, path.bounds[2] - advance)
+                path, advance = move(path, left), advance + left + right
         base = parts[0] if parts else char
         glyph = Glyph(path, advance, case, base)
         glyph.anchors = self.anchors(char, case, path)
@@ -209,7 +212,7 @@ class Composer:
             at["top"] = (x, max(placed.bounds[3], y) - 0.45 * table["gap"])
             previous = (mark, placed)
         glyph = Glyph(path, advance, case, letter.base, at)
-        return self.breathe(glyph)
+        return self.breathe(glyph, letter)
 
     def beside(self, circumflex, shape):
         x0, y0, x1, y1 = circumflex.bounds
@@ -239,11 +242,14 @@ class Composer:
         need = comma.bounds[2] + (0.02 if case.kind == "lc" else -0.1) * case.H
         return path, max(advance, need)
 
-    def breathe(self, glyph):
+    def breathe(self, glyph, letter):
         """Marks wider than a thin letter get some room, as in ï or ĩ."""
         x0, _, x1, _ = glyph.path.bounds
         limit = -0.06 * glyph.case.H
-        left, right = min(0, x0 - limit), min(0, glyph.advance - x1 - limit)
+        near = far = limit
+        if self.source.fit:  # a letter meant to reach out of its box keeps doing so
+            near, far = min(limit, letter.path.bounds[0]), min(limit, letter.advance - letter.path.bounds[2])
+        left, right = min(0, x0 - near), min(0, glyph.advance - x1 - far)
         if left < 0 or right < 0:
             glyph.path = move(glyph.path, -left)
             glyph.anchors = {k: (x - left, y) for k, (x, y) in glyph.anchors.items()}

@@ -31,6 +31,15 @@ class FontConfig:
     bold: Weight | None = None
     # letters that are rebuilt, but whose accents are the ones to rebuild with
     donors: str = ""
+    # Homebrewery's version, whose letter sizes and spacing are better than the original's
+    fit: str = ""
+    # a font whose upright full-height figures replace the old-style ones
+    figures: str = ""
+    # a font whose cedilla is better, and the weight to add to it
+    cedilla: tuple = ()
+    # an extra width: the finished `source` font stretched by this much, and its family name
+    stretch: float = 1
+    family: str = ""
 
     @property
     def upstream(self):
@@ -45,6 +54,8 @@ MR_EAVES = {"kind": "smallcaps", "style": "serif", "rebuild": "ÁÂÄÅÇÈÉÊ�
 MR_EAVES_BOLD = Weight(
     ((15, 7), (37, 13), (55, 22), (71, 36), (80, 43), (100, 46), (125, 34), (170, 30)), redrawn=redrawn.MR_EAVES_BOLD
 )
+CEDILLA, CEDILLA_BOLD = (("Homebrewery/Scaly Sans Caps.woff2", extra) for extra in (0, 0.035))
+FIGURES, FIGURES_BOLD = "Scaly Sans Caps/Scaly Sans Caps.otf", "Homebrewery/Scaly Sans Bold.woff2"
 ACCENTED = "".join(c for c in map(chr, range(0xC0, 0x180)) if decomposition(c))
 
 FONTS = (
@@ -52,14 +63,14 @@ FONTS = (
     FontConfig("Bookinsanity/Bookinsanity Italic.otf", "mixed", slant=0.240, style="serif"),
     FontConfig("Bookinsanity/Bookinsanity Bold.otf", "mixed", style="serif"),
     FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", slant=0.220, style="serif"),
-    FontConfig("Scaly Sans/Scaly Sans.otf", "mixed", rebuild="¨"),
-    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild="¨"),
-    FontConfig("Scaly Sans/Scaly Sans Bold.otf", "mixed", rebuild="¨"),
-    FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild="¨"),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps"),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps"),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126),
+    FontConfig("Scaly Sans/Scaly Sans.otf", "mixed", rebuild="¨", figures=FIGURES, cedilla=CEDILLA),
+    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild="¨", figures=FIGURES, cedilla=CEDILLA),
+    FontConfig("Scaly Sans/Scaly Sans Bold.otf", "mixed", rebuild="¨", figures=FIGURES_BOLD, cedilla=CEDILLA_BOLD),
+    FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild="¨", figures=FIGURES_BOLD, cedilla=CEDILLA_BOLD),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", cedilla=CEDILLA),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126, cedilla=CEDILLA),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps", cedilla=CEDILLA_BOLD),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126, cedilla=CEDILLA_BOLD),
     FontConfig("Mr Eaves/Mr Eaves Small Caps.otf", **MR_EAVES),
     FontConfig(
         "Mr Eaves/Mr Eaves Small Caps Bold.otf",
@@ -69,14 +80,24 @@ FONTS = (
         **{**MR_EAVES, "rebuild": MR_EAVES["rebuild"] + ACCENTED},
         donors="".join(c for c in ACCENTED if c not in MR_EAVES["rebuild"]),
     ),
-    FontConfig("Nodesto Caps Condensed/Nodesto Caps Condensed.otf", "smallcaps", style="wedge"),
-    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé"),
-    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold.otf", "smallcaps", style="wedge", rebuild="ÈÉèé"),
-    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé"),
+    FontConfig("Nodesto Caps Condensed/Nodesto Caps Condensed.otf", "smallcaps", style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed.woff2"),
+    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed Italic.woff2"),
+    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold.otf", "smallcaps", style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed Bold.woff2"),
+    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed Bold Italic.woff2"),
+    FontConfig(
+        "Nodesto Caps Condensed/Nodesto Caps Wide.otf",
+        "smallcaps",
+        style="wedge",
+        source="Nodesto Caps Condensed/Nodesto Caps Condensed.otf",
+        rebuild="ÈÉèé",
+        fit="Homebrewery/Nodesto Caps Condensed.woff2",
+        stretch=1.6,
+        family="Nodesto Caps Wide",
+    ),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection.otf", "smallcaps", style="ink"),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Italic.otf", "smallcaps", slant=0.2126, style="ink"),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Bold.otf", "smallcaps", style="ink"),
     FontConfig("Zatanna Misdirection/Zatanna Misdirection Bold Italic.otf", "smallcaps", slant=0.2126, style="ink"),
-    FontConfig("Solbera Imitation/Solbera Imitation.otf", "dropcaps", style="ornate", weights={"cap": (175, 40), "sc": (175, 40)}, hint_sizes=(8, 60)),
+    FontConfig("Solbera Imitation/Solbera Imitation.otf", "dropcaps", style="ornate", weights={"cap": (175, 40), "sc": (175, 40)}, hint_sizes=(8, 60), fit="Homebrewery/Solbera Imitation Tweak.woff2"),
     FontConfig("Dungeon Drop Case/Dungeon Drop Case.otf", "mixed", style="ornate", weights={"cap": (92, 18), "lc": (66, 16)}, rebuild=ACCENTED_CAPS + ACCENTED_CAPS.lower() + "ÿß"),
 )

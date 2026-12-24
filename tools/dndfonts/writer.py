@@ -7,10 +7,10 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._c_m_a_p import cmap_format_4
 
-from .geometry import combine, contours
+from .geometry import affine, combine, contours, glyph_path
 from .hint import hint_cff, hint_truetype
 
-VERSION = "3.100"
+VERSION = "4.000"
 CREDIT = "Extended Latin: all Latin-script languages, by Michiel De Mey (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
 
 
@@ -76,6 +76,23 @@ class Writer:
             self.cmap[code] = name
         self.added.append(name)
         return name
+
+    def stretch(self, factor):
+        """Widen every glyph, the original ones too. Marks stay on their letters (see the builder)."""
+        glyphs, metrics = self.font.getGlyphSet(), self.font["hmtx"].metrics
+        for name in list(self.order if not self.cff else self.top.charset):
+            path = glyph_path(self.strings, name) if self.cff else glyph_path(glyphs, name)
+            self.add(name, affine(path, a=factor), self.widths[name][0] * factor)
+
+    def rename(self, family):
+        """Make it a family of its own."""
+        names, postscript = self.font["name"], family.replace(" ", "")
+        for record in list(names.names):
+            text = {1: family, 2: "Regular", 3: f"{VERSION};{postscript}", 4: family, 6: postscript, 16: family, 17: "Regular"}.get(record.nameID)
+            if text:
+                names.setName(text, record.nameID, record.platformID, record.platEncID, record.langID)
+        self.font["CFF "].cff.fontNames = [postscript]
+        self.top.FullName, self.top.FamilyName = family, family
 
     def finish_glyphs(self):
         font = self.font
@@ -166,7 +183,7 @@ class Writer:
         target.parent.mkdir(parents=True, exist_ok=True)
         cases = self.source.cap, self.source.small
         if self.cff:
-            font = hint_cff(self.font, ([c.T for c in cases], [c.S for c in cases]))
+            font = hint_cff(self.font, ([c.T for c in cases], [c.S * self.source.config.stretch for c in cases]))
             cffsubr.subroutinize(font, keep_glyph_names=True)
         else:
             font = hint_truetype(self.font, self.source.config.hint_sizes)

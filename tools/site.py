@@ -64,11 +64,12 @@ def main():
     with ProcessPoolExecutor() as pool:
         for folder, name in FAMILIES.items():
             for path in sorted((ROOT / folder).glob("*.otf")):
+                family = "Nodesto Caps Wide" if path.stem == "Nodesto Caps Wide" else name
                 bold, italic = "Bold" in path.stem, "Italic" in path.stem
                 label = "-".join(["bold"] * bold + ["italic"] * italic) or "regular"
-                url = f"fonts/{name.lower().replace(' ', '-')}-{label}.woff2"
+                url = f"fonts/{family.lower().replace(' ', '-')}-{label}.woff2"
                 jobs.append(pool.submit(webfont, path, OUT / url))
-                faces.append(FACE.format(family=name, url=url, weight=700 if bold else 400, style="italic" if italic else "normal"))
+                faces.append(FACE.format(family=family, url=url, weight=700 if bold else 400, style="italic" if italic else "normal"))
         for job in jobs:
             job.result()
 

@@ -218,7 +218,9 @@ def build_marks(source, case):
     # Cedilla: detached upstream shape if there is one, else drawn onto the letter
     char = pick("Ç")
     native_cedilla = None
-    if source.has(char):
+    if source.cedilla is not None:
+        native_cedilla = source.cedilla
+    elif source.has(char):
         native_cedilla = _single(source.path(char), lambda b: b[3] < 0.12 * H)
     if native_cedilla is not None:
         m[CEDILLA] = _centred(native_cedilla)
