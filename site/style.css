@@ -3,8 +3,52 @@
 
 *, ::before, ::after { box-sizing: border-box }
 
+:root {
+  color-scheme: light dark;
+  --page: #f6f3ec;
+  --text: #141416;
+  --field: #fff;
+  --button: #bc0f0f;
+  --paper: #fbf9f4;
+  --paper-ink: #161616;
+  --heading: #58180d;
+  --frame: #d9693a;
+
+  --nodesto: #bc0f0f; --nodesto-ink: #fbeee0;
+  --solbera: #141416; --solbera-ink: #f1ede6;
+  --bookinsanity: #e9e2d4; --bookinsanity-ink: #141416;
+  --mr-eaves: #e5ac3c; --mr-eaves-ink: #1d1405;
+  --scaly-sans: #1e3b63; --scaly-sans-ink: #e8eef6;
+  --zatanna: #bccb94; --zatanna-ink: #141a0c;
+  --scaly-caps: #43294a; --scaly-caps-ink: #f1e4f0;
+  --dungeon: #d9693a; --dungeon-ink: #1a0d06;
+}
+
+/* Dark mode, when the visitor's system asks for it: the same hues, deep enough not to glare */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1d1c20;
+    --text: #efebe3;
+    --field: #111013;
+    --button: #cf1b1b;
+    --paper: #211e1a;
+    --paper-ink: #ece6da;
+    --heading: #e88f7a;
+    --frame: #c06a42;
+
+    --nodesto: #860b0d;
+    --solbera: #09090a;
+    --bookinsanity: #3b352b; --bookinsanity-ink: #efe8da;
+    --mr-eaves: #6a4806; --mr-eaves-ink: #ffe3a3;
+    --scaly-sans: #142a49;
+    --zatanna: #3a4722; --zatanna-ink: #dfebbd;
+    --scaly-caps: #331d39;
+    --dungeon: #7c3213; --dungeon-ink: #ffdcc8;
+  }
+}
+
 html {
-  background: #f6f3ec;
+  background: var(--page);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -14,8 +58,8 @@ body {
   container-type: inline-size;
   margin: 0;
   overflow-x: clip;
-  background: #f6f3ec;
-  color: #141416;
+  background: var(--page);
+  color: var(--text);
   font-family: var(--sans);
 }
 
@@ -59,17 +103,17 @@ header p {
 .button {
   flex: 1 1 100%;
   padding: 22px 34px;
-  background: #bc0f0f;
+  background: var(--button);
   color: #fff;
   font: 600 clamp(18px, 1.7cqw, 24px)/1.2 var(--sans);
   text-align: center;
   text-decoration: none;
 }
 
-.button:focus-visible { outline-color: #141416 }
+.button:focus-visible { outline-color: var(--text) }
 
 footer { padding: 28px 6cqw 44px }
-footer .row { padding-top: 36px; border-top: 2px solid #141416 }
+footer .row { padding-top: 36px; border-top: 2px solid var(--text) }
 footer .row > div { flex: 1 1 100% }
 footer p { margin-top: 14px; max-width: 46em; font-size: clamp(14px, 1.3cqw, 20px); line-height: 1.45 }
 
@@ -102,7 +146,7 @@ section > h2, .opening h2 { white-space: nowrap }
 
 /* Nodesto Caps Condensed */
 
-#nodesto { padding-bottom: 40px; background: #bc0f0f; color: #fbeee0 }
+#nodesto { padding-bottom: 40px; background: var(--nodesto); color: var(--nodesto-ink) }
 #nodesto h2 { margin-left: -2.28cqw; font: 400 37.93cqw/.74 "Nodesto Caps Condensed", serif }
 
 .covers {
@@ -158,14 +202,14 @@ section > h2, .opening h2 { white-space: nowrap }
 
 /* Solbera Imitation */
 
-#solbera { background: #141416; color: #f1ede6 }
+#solbera { background: var(--solbera); color: var(--solbera-ink) }
 .initial { float: left; margin: -4px 14px 0 -2cqw; font: 400 62cqw/.9 "Solbera Imitation", serif }
 .opening p { font: 400 21px/1.42 Bookinsanity, serif }
 .opening h2 { clear: both; margin-left: -1.23cqw; padding-top: 36px; font: 400 20.51cqw/1.05 "Solbera Imitation", serif }
 
 /* Bookinsanity */
 
-#bookinsanity { background: #e9e2d4 }
+#bookinsanity { background: var(--bookinsanity); color: var(--bookinsanity-ink) }
 #bookinsanity h2 { margin: 26px 0 14px -.46cqw; font: 400 15.28cqw/1 Bookinsanity, serif }
 
 .columns {
@@ -180,13 +224,13 @@ section > h2, .opening h2 { white-space: nowrap }
 
 /* Mr Eaves Small Caps */
 
-#mr-eaves { padding-bottom: 0; background: #e5ac3c; color: #1d1405 }
+#mr-eaves { padding-bottom: 0; background: var(--mr-eaves); color: var(--mr-eaves-ink) }
 #mr-eaves h2 { margin: 54px 0 28px -.89cqw; font: 400 22.34cqw/.72 "Mr Eaves Small Caps", serif }
 #mr-eaves h2 br { display: none }
 
-.chapter { padding: 28px 20px 16px; background: #fbf9f4; color: #161616 }
+.chapter { padding: 28px 20px 16px; background: var(--paper); color: var(--paper-ink) }
 
-.chapter :is(h3, h4, h5) { color: #58180d; font-family: "Mr Eaves Small Caps", serif; line-height: 1 }
+.chapter :is(h3, h4, h5) { color: var(--heading); font-family: "Mr Eaves Small Caps", serif; line-height: 1 }
 .chapter h3 { margin-bottom: 18px; font-size: max(min(38px, 10.9cqw), 6.2cqw); line-height: .9; white-space: nowrap }
 .chapter h4 { padding-bottom: 3px; border-bottom: 2px solid #c0ad6a; font-size: max(26px, 3cqw) }
 .chapter h5 { font-size: max(21px, 2.2cqw) }
@@ -197,7 +241,7 @@ section > h2, .opening h2 { white-space: nowrap }
 
 /* Scaly Sans */
 
-#scaly-sans { padding-bottom: 40px; background: #1e3b63; color: #e8eef6 }
+#scaly-sans { padding-bottom: 40px; background: var(--scaly-sans); color: var(--scaly-sans-ink) }
 #scaly-sans h2 { margin-left: -1.04cqw; font: 400 20.75cqw/1.02 "Scaly Sans", sans-serif }
 
 .abilities {
@@ -225,15 +269,15 @@ section > h2, .opening h2 { white-space: nowrap }
 
 /* Zatanna Misdirection */
 
-#zatanna { background: #bccb94; color: #141a0c }
+#zatanna { background: var(--zatanna); color: var(--zatanna-ink) }
 #zatanna h2 { margin: max(26px, 5.4cqw) 0 0 -1.25cqw; font: 400 24.93cqw/.76 "Zatanna Misdirection", serif }
 
 .note {
   position: relative;
   margin-top: 2px;
   padding: 28px 22px 26px;
-  background: #fbf9f4;
-  color: #161616;
+  background: var(--paper);
+  color: var(--paper-ink);
   font: 400 max(22px, 4cqw)/1.34 "Zatanna Misdirection", serif;
   transform: rotate(-3deg);
 }
@@ -241,11 +285,11 @@ section > h2, .opening h2 { white-space: nowrap }
 .note p:nth-of-type(2) { margin-top: 10px }
 .note p:nth-of-type(3) { margin-top: 16px; font-size: .72em }
 
-.note svg { position: absolute; right: -1px; bottom: -1px; width: max(42px, 11cqw); height: auto; fill: #bccb94 }
+.note svg { position: absolute; right: -1px; bottom: -1px; width: max(42px, 11cqw); height: auto; fill: var(--zatanna) }
 
 /* Scaly Sans Caps */
 
-#scaly-sans-caps { padding-bottom: 40px; background: #43294a; color: #f1e4f0 }
+#scaly-sans-caps { padding-bottom: 40px; background: var(--scaly-caps); color: var(--scaly-caps-ink) }
 #scaly-sans-caps h2 { margin-left: -.94cqw; font: 400 18.72cqw/.8 "Scaly Sans Caps", sans-serif }
 #scaly-sans-caps h3 { margin: 32px 0 14px; font: 400 max(26px, 3.6cqw)/1.1 "Scaly Sans Caps", sans-serif }
 
@@ -256,11 +300,11 @@ section > h2, .opening h2 { white-space: nowrap }
 
 /* Dungeon Drop Case */
 
-#dungeon { padding-bottom: 40px; background: #d9693a; color: #1a0d06; text-align: center }
+#dungeon { padding-bottom: 40px; background: var(--dungeon); color: var(--dungeon-ink); text-align: center }
 #dungeon h2 { margin-left: -1.43cqw; font: 400 28.57cqw/1.02 "Dungeon Drop Case", serif }
 
-.invitation { margin-top: 22px; padding: 6px; background: #fbf9f4; color: #161616 }
-.invitation div { padding: 26px 14px 28px; border: 1px solid #d9693a }
+.invitation { margin-top: 22px; padding: 6px; background: var(--paper); color: var(--paper-ink) }
+.invitation div { padding: 26px 14px 28px; border: 1px solid var(--frame) }
 .invitation p { font: 400 min(11.3cqw, 62px)/1.1 "Dungeon Drop Case", serif; white-space: nowrap }
 
 .invitation p + p {
@@ -271,21 +315,23 @@ section > h2, .opening h2 { white-space: nowrap }
   white-space: normal;
 }
 
+/* One class per family, for the accents and the buttons under the type tester */
+
+.nodesto { --font: "Nodesto Caps Condensed"; --scale: 1.09; --back: var(--nodesto); --ink: var(--nodesto-ink) }
+.solbera { --font: "Solbera Imitation"; --scale: 0.72; --back: var(--solbera); --ink: var(--solbera-ink) }
+.bookinsanity { --font: "Bookinsanity"; --scale: 1; --back: var(--bookinsanity); --ink: var(--bookinsanity-ink) }
+.mr-eaves { --font: "Mr Eaves Small Caps"; --scale: 0.92; --back: var(--mr-eaves); --ink: var(--mr-eaves-ink) }
+.scaly-sans { --font: "Scaly Sans"; --scale: 1.06; --back: var(--scaly-sans); --ink: var(--scaly-sans-ink) }
+.zatanna { --font: "Zatanna Misdirection"; --scale: 0.88; --back: var(--zatanna); --ink: var(--zatanna-ink) }
+.scaly-caps { --font: "Scaly Sans Caps"; --scale: 0.88; --back: var(--scaly-caps); --ink: var(--scaly-caps-ink) }
+.dungeon { --font: "Dungeon Drop Case"; --scale: 1.15; --back: var(--dungeon); --ink: var(--dungeon-ink) }
+
 /* Accents: every font at once, each in the colours of its own section */
 
 #accents { padding: 48px 6cqw 0 }
 #accents ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none }
 #accents li { font-family: var(--font), serif; white-space: nowrap }
 #accents p { max-width: 40em; margin: 32px 0 14px; font-size: clamp(17px, 1.6cqw, 24px); line-height: 1.45; text-wrap: pretty }
-
-#accents .nodesto { --font: "Nodesto Caps Condensed"; --scale: 1.09; --back: #bc0f0f; --ink: #fbeee0 }
-#accents .solbera { --font: "Solbera Imitation"; --scale: 0.72; --back: #141416; --ink: #f1ede6 }
-#accents .bookinsanity { --font: "Bookinsanity"; --scale: 1; --back: #e9e2d4; --ink: #141416 }
-#accents .mr-eaves { --font: "Mr Eaves Small Caps"; --scale: 0.92; --back: #e5ac3c; --ink: #1d1405 }
-#accents .scaly-sans { --font: "Scaly Sans"; --scale: 1.06; --back: #1e3b63; --ink: #e8eef6 }
-#accents .zatanna { --font: "Zatanna Misdirection"; --scale: 0.88; --back: #bccb94; --ink: #141a0c }
-#accents .scaly-caps { --font: "Scaly Sans Caps"; --scale: 0.88; --back: #43294a; --ink: #f1e4f0 }
-#accents .dungeon { --font: "Dungeon Drop Case"; --scale: 1.15; --back: #d9693a; --ink: #1a0d06 }
 
 #accents .words { gap: 8px; margin-top: max(18px, 2.6cqw) }
 .words li { flex: 1 1 auto; padding: 0 max(16px, 2cqw); background: var(--back); color: var(--ink); font-size: calc(var(--scale) * max(38px, 6.4cqw)); line-height: max(84px, 12cqw); text-align: center }
@@ -305,14 +351,14 @@ section > h2, .opening h2 { white-space: nowrap }
   height: max(88px, 14cqw);
   margin: 18px 0 16px;
   padding: 0 max(16px, 2.4cqw);
-  border: 2px solid #141416;
+  border: 2px solid var(--text);
   border-radius: 0;
   overflow: auto hidden;
   resize: none;
   scrollbar-width: none;
   white-space: pre;
-  background: #fff;
-  color: #141416;
+  background: var(--field);
+  color: var(--text);
   font: 400 max(26px, 8.3cqw) "Nodesto Caps Condensed", serif;
   line-height: calc(max(88px, 14cqw) - 4px);
 }
@@ -324,16 +370,21 @@ section > h2, .opening h2 { white-space: nowrap }
 #fonts button {
   min-height: 44px;
   padding: 0 16px;
-  border: 2px solid #141416;
+  border: 2px solid var(--text);
   border-radius: 0;
   background: none;
-  color: #141416;
+  color: var(--text);
   font: 500 16px/1.2 var(--sans);
   cursor: pointer;
 }
 
 #fonts [aria-pressed="true"] { border-color: var(--back); background: var(--back); color: var(--ink) }
-#fonts button:focus-visible { outline-color: #141416 }
+#fonts button:focus-visible { outline-color: var(--text) }
+
+/* The deep colours would hardly stand out from the page here, so the chosen button is a light one */
+@media (prefers-color-scheme: dark) {
+  #fonts [aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--back) }
+}
 
 @media (min-width: 820px) {
   header { padding: 6cqw 6cqw 5.6cqw }

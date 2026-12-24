@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fonts for fifth edition</title>
 <meta name="description" content="Eight free font families in the style of the rulebooks, with the letters for 894 languages.">
-<meta name="theme-color" content="#f6f3ec">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1c20" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Fonts for fifth edition">
 <meta property="og:description" content="Eight free font families in the style of the rulebooks, with the letters for 894 languages.">
@@ -214,14 +216,14 @@
   <h2><label for="words">Try them with your own words</label></h2>
   <textarea id="words" rows="1" autocomplete="off" spellcheck="false" enterkeyhint="done">Type your title here</textarea>
   <div id="fonts" role="group" aria-label="Font">
-    <button type="button" aria-pressed="true" data-font="Nodesto Caps Condensed" data-size="8.3" style="--back:#bc0f0f;--ink:#fbeee0">Nodesto</button>
-    <button type="button" aria-pressed="false" data-font="Solbera Imitation" data-size="5.3" style="--back:#141416;--ink:#f1ede6">Solbera</button>
-    <button type="button" aria-pressed="false" data-font="Bookinsanity" data-size="7.6" style="--back:#e9e2d4;--ink:#141416">Bookinsanity</button>
-    <button type="button" aria-pressed="false" data-font="Mr Eaves Small Caps" data-size="6.6" style="--back:#e5ac3c;--ink:#1d1405">Mr Eaves</button>
-    <button type="button" aria-pressed="false" data-font="Scaly Sans" data-size="8.1" style="--back:#1e3b63;--ink:#e8eef6">Scaly Sans</button>
-    <button type="button" aria-pressed="false" data-font="Zatanna Misdirection" data-size="6.7" style="--back:#bccb94;--ink:#141a0c">Zatanna</button>
-    <button type="button" aria-pressed="false" data-font="Scaly Sans Caps" data-size="6.6" style="--back:#43294a;--ink:#f1e4f0">Scaly Caps</button>
-    <button type="button" aria-pressed="false" data-font="Dungeon Drop Case" data-size="8.3" style="--back:#d9693a;--ink:#1a0d06">Dungeon</button>
+    <button type="button" class="nodesto" aria-pressed="true" data-font="Nodesto Caps Condensed" data-size="8.3">Nodesto</button>
+    <button type="button" class="solbera" aria-pressed="false" data-font="Solbera Imitation" data-size="5.3">Solbera</button>
+    <button type="button" class="bookinsanity" aria-pressed="false" data-font="Bookinsanity" data-size="7.6">Bookinsanity</button>
+    <button type="button" class="mr-eaves" aria-pressed="false" data-font="Mr Eaves Small Caps" data-size="6.6">Mr Eaves</button>
+    <button type="button" class="scaly-sans" aria-pressed="false" data-font="Scaly Sans" data-size="8.1">Scaly Sans</button>
+    <button type="button" class="zatanna" aria-pressed="false" data-font="Zatanna Misdirection" data-size="6.7">Zatanna</button>
+    <button type="button" class="scaly-caps" aria-pressed="false" data-font="Scaly Sans Caps" data-size="6.6">Scaly Caps</button>
+    <button type="button" class="dungeon" aria-pressed="false" data-font="Dungeon Drop Case" data-size="8.3">Dungeon</button>
   </div>
 </section>
 </main>
