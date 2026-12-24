@@ -13,6 +13,8 @@
    Where Homebrewery's sizes and spacing are taken over, the outline is the original's,
    scaled and moved to where theirs is, with their advance width.
 3. Kerning: upstream pairs are unchanged and accented letters kern like plain ones.
+   Where Homebrewery's spacing is taken over, no two letters, figures or signs touch:
+   they did not upstream, and they do in Homebrewery's own files.
 4. Outlines: no new letter, figure or sign is missing or empty, and all marks
    have zero width.
 5. Hinting: every glyph with an outline carries hints, unless it has no straight or
@@ -24,7 +26,7 @@ import math
 import sys
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
-from itertools import combinations
+from itertools import combinations, product
 from pathlib import Path
 
 import cffsubr
@@ -36,7 +38,7 @@ from gflanguages import LoadLanguages
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-from dndfonts import charset as C  # noqa: E402
+from dndfonts import charset as C, spacing  # noqa: E402
 from dndfonts.bold import at, curves  # noqa: E402
 from dndfonts.config import FONTS  # noqa: E402
 from dndfonts.geometry import affine, glyph_path, spans, union  # noqa: E402
@@ -161,6 +163,8 @@ def badly_fitted(built, config):
     k = source.upm / donor["head"].unitsPerEm
     mine, theirs = built.getGlyphSet(), donor.getGlyphSet()
     for char in source.changed:
+        if char == "…":  # overlaps its neighbours in both; checked with the kerning
+            continue
         name, other = built.getBestCmap()[ord(char)], donor.getBestCmap().get(ord(char))
         path = glyph_path(mine, name)
         lean = affine(source.path(char), a=wide, c=config.slant * wide)
@@ -254,11 +258,21 @@ def check(config):
             lsb = built["hmtx"][new_map[ord(pair[1])]][1]
             if kern(font, pair) != max(0, -lsb):
                 problems.append(f"no room for {pair[1]} in {pair}")
-        elif kern(font, pair) != kern(before, pair):
+        elif not config.fit and kern(font, pair) != kern(before, pair):
             problems.append(f"kerning changed {pair}")
-    for plain, accented in (("AV", "ĂV"), ("To", "Tō"), ("Yo", "Yǒ"), ("LT", "ĻŢ"), ("We", "Wę")):
+    if config.fit and config.kind != "dropcaps":
+        chars, em = [*C.LETTERS[:52], *C.FIGURES, *C.ASCII_SYMBOLS, *C.PUNCTUATION], built["head"].unitsPerEm * config.stretch
+        assert set(C.LETTERS[:52]) == set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+        distance = spacing.gaps(new_glyphs, [new_map[ord(c)] for c in chars], built["head"].unitsPerEm)
+        for one, two in product(chars, repeat=2):
+            space, extra = distance.get((new_map[ord(one)], new_map[ord(two)]), math.inf), kern(font, one + two)
+            if space + extra < (spacing.ROOM - spacing.GRID) * em:
+                problems.append(f"{one}{two} are too close: {space + extra:.0f}")
+            if extra < 0 or extra and space > spacing.ROOM * em:
+                problems.append(f"{one}{two} kerned {extra} without need")
+    for plain, accented in (("TT", "ŢŤ"), ("Yy", "Ŷỳ"), ("AV", "ĂV"), ("To", "Tō"), ("Yo", "Yǒ"), ("LT", "ĻŢ"), ("We", "Wę")):
         a, b = kern(font, plain), kern(font, accented)
-        if a != b and not set(accented) & changed:
+        if a != b and not (set(accented) & changed and not config.fit):
             problems.append(f"{accented} kerned {b}, {plain} kerned {a}")
 
     for char in [*C.LETTERS, *C.FIGURES, *C.ASCII_SYMBOLS, *C.SYMBOLS, *C.SUPERIORS, *C.INFERIORS, *C.FRACTIONS]:

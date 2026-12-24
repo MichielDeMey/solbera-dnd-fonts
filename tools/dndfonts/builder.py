@@ -6,6 +6,7 @@ from .compose import Composer
 from .features import extend_kerning, feature_source, install, mark_class
 from .geometry import Path, move, skew
 from .source import Source
+from .spacing import room_kerning
 from .symbols import Symbols
 from .writer import Writer
 
@@ -134,7 +135,17 @@ def build_font(sources, config, target):
         writer.stretch(config.stretch)
     writer.finish_glyphs()
     font = writer.font
-    install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan, oldstyle, reach, before))
+
+    # The tight spacing of the small-cap fonts leaves some pairs without any room
+    room = ()
+    if config.kind != "dropcaps" and source.fit:
+        chars = [c for c in [*letters, *C.FIGURES, *C.ASCII_SYMBOLS, *C.PUNCTUATION] if c in names or source.has(c)]
+        families = {names.get(c) or source.cmap[ord(c)]: None for c in chars}
+        families = {name: {name} for name in families if name not in inherits}
+        for name, base in inherits.items():
+            families[base].add(name)
+        room = room_kerning(font.getGlyphSet(), families, font["head"].unitsPerEm, config.stretch)
+    install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan, oldstyle, reach, before, room))
     extend_kerning(font, inherits)
     if config.bold:
         name_bold(font)

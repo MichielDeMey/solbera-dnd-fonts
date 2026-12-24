@@ -8,6 +8,7 @@ scaled and moved to the size and place a character has there.
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
+ELLIPSIS_SIDE = 0.02  # the space at each side of it, in ems
 STEP = 200  # scales are read to 1/200; the rest is rounding in the web font
 
 
@@ -24,6 +25,12 @@ class Fit:
                 self.table[chr(code)] = self._measure(chr(code))
         if " " in self.table:  # one of their fonts has no fixed space
             self.table["\u00a0"] = self.table[" "]
+        if "…" in self.table:
+            # upstream it covers the letter before it, and at Homebrewery the one after it
+            sx, sy, dx, dy, _ = self.table["…"]
+            (x0, _, x1, _), _ = self._box(font, "…")
+            side = round(ELLIPSIS_SIDE * self.upm)
+            self.table["…"] = sx, sy, side - sx * x0, dy, sx * (x1 - x0) + 2 * side
 
     @staticmethod
     def _box(font, char):

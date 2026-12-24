@@ -102,6 +102,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 [Homebrewery](https://github.com/naturalcrit/homebrewery) improved some of these fonts for its pages. These changes are now in the fonts here too. They make text shorter or longer, so check the line breaks of existing documents.
 
 - Nodesto: the letters and words stand closer together, most of all in the italics, and the regular is 6% narrower. Titles become about 15% shorter in the regular, 8% in the Bold and 25% in the italics.
+- Nodesto, not from Homebrewery: kerning for pairs that would touch in that spacing, such as `TT`, `YV`, `T?` and three dots in a row. The `…` no longer covers the letter beside it, which it did in the original too.
 - Solbera Imitation: the capitals have an even size and height. They reach a little into the margin when used as a drop cap, and keep their distance inside a word in software that applies kerning.
 - Scaly Sans: figures have full height and equal widths, so columns of numbers line up. The old-style figures are still there as the OpenType feature `onum`. The italic figures have the slant of the letters.
 - Scaly Sans and Scaly Sans Caps: a better cedilla in `¸ Ş Ţ` and the like, and in Scaly Sans Caps `Ç`.
