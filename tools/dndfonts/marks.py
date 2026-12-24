@@ -6,7 +6,7 @@ marks below at its foot, overlays at mid-height, so placing a mark is a move.
 
 from .geometry import (
     Nib, affine, center, combine, contours, ellipse, flip, mirror, move, parse, polygon, rect,
-    scale, stroke, turn, union,
+    scale, spans, stroke, turn, union,
 )
 
 GRAVE, ACUTE, CIRCUMFLEX, TILDE, MACRON, OVERLINE = 0x300, 0x301, 0x302, 0x303, 0x304, 0x305
@@ -39,13 +39,18 @@ def build_marks(source, case):
     u = span * narrow
     ink = style == "ink"
     cap = "round" if ink else "butt"
+    # room added between the letter and what stands above it
+    lift = source.config.raised * source.upm
+    # Heavy strokes eat the white between a round mark and its letter
+    big = source.cap
+    heavyset = style in ("serif", "sans") and big.S > 0.17 * (big.H - big.b)
     m = {}
 
     def native(code, chars):
         for char in pick(chars):
             found = _above(source, char, H)
             if found is not None:
-                m[code] = move(_centred(found), 0, -H)
+                m[code] = move(_centred(found), 0, lift - H)
                 return True
         return False
 
@@ -128,6 +133,9 @@ def build_marks(source, case):
         if ink or style == "wedge":
             t = min(t, 0.13 * u)
             r = max(r, 2.0 * t)
+        if heavyset:  # or the hole would fill up
+            r = max(r, 0.2 * u)
+            t = min(t, 0.48 * r)
         cy = gap * 0.6 + r
         ring = ellipse(0, cy, r)
         hole = ellipse(0, cy, r - t)
@@ -149,18 +157,22 @@ def build_marks(source, case):
 
     m[MACRON] = dash(my)
     m[OVERLINE] = dash(my, 0.42 * u)
-    m[BREVE] = _centred(line("M -.27 1 C -.25 .3 -.12 .12 0 .12 C .12 .12 .25 .3 .27 1", Nib(light * 1.1, heavy * (0.68 if drawn else 0.85), cap), [0.7, 1.1, 0.7], h=0.9))
+    m[BREVE] = _centred(line("M -.27 1 C -.25 .3 -.12 .12 0 .12 C .12 .12 .25 .3 .27 1", Nib(light * 1.1, heavy * (0.68 if heavyset else 0.85), cap), [0.7, 1.1, 0.7], h=0.9))
     if drawn:
         m[BREVE] = move(m[BREVE], 0, 0.016 * H)
+    m[BREVE] = move(m[BREVE], 0, max(0, 0.03 * source.upm - m[BREVE].bounds[1]))
     m[0x311] = flip(m[BREVE])  # inverted breve
     m[0x30D] = _centred(line("M 0 .05 L 0 1", even))
     m[0x30E] = combine(move(m[0x30D], -0.11 * u - even.thick * 0.3), move(m[0x30D], 0.11 * u + even.thick * 0.3))
     width = m[ACUTE].bounds[2] - m[ACUTE].bounds[0]
     step = max(0.72 * width, 0.62 * heavy + 0.09 * u)
     slim = scale(m[ACUTE], 0.86, 1, origin=(0, 0))
+    # as wide as it is at mid-height, plus some white
+    left, right = spans(slim, center(slim)[1])[0]
+    step = max(step, right - left + 0.06 * u)
     m[DOUBLE_ACUTE] = _centred(combine(move(slim, -step / 2 - 0.02 * u), move(slim, step / 2 + 0.02 * u)))
     m[0x30F] = mirror(m[DOUBLE_ACUTE])  # double grave
-    m[HOOK] = _centred(line("M -.13 .82 C -.08 1.02 .16 1.04 .16 .76 C .16 .52 -.02 .5 -.02 .1", Nib(heavy * 0.85, light, cap), [0.9, 1, 1], h=1.12))
+    m[HOOK] = _centred(line("M -.13 .82 C -.08 1.02 .16 1.04 .16 .76 C .16 .52 -.02 .5 -.02 .1", Nib(heavy * (0.66 if heavyset else 0.85), light * (0.8 if heavyset else 1), cap), [0.9, 1, 1], h=1.12))
     m[0x310] = combine(move(m[BREVE], 0), move(dot0, 0, gap + 1.05 * high + dh))
     m[0x33D] = _centred(union(line("M -.15 .05 L .15 .95", even), line("M -.15 .95 L .15 .05", even)))
     m[0x346] = _centred(union(line("M -.24 .7 L .24 .7", even), line("M -.21 .75 L -.21 .1", even), line("M .21 .75 L .21 .1", even)))
@@ -180,7 +192,7 @@ def build_marks(source, case):
     m[0x313] = raised
     m[0x312] = turn(raised)
     m[0x314] = mirror(raised)
-    m[0x315] = raised
+    m[0x315] = move(raised, 0.5 * case.w("o") + 0.3 * (comma.bounds[2] - comma.bounds[0]))  # beside the letter
 
     # Below
     drop = -max(gap, 0.1 * span)
@@ -257,12 +269,14 @@ def build_marks(source, case):
 
     # Ties span two letters: centred on the join
     wide = Nib(light, heavy * 0.9, cap)
-    m[0x361] = line("M -.62 .1 C -.4 1.1 .4 1.1 .62 .1", wide, [0.6, 1, 0.6])
+    half = max(0.42 * case.w("o"), 0.3 * span)  # from the middle of one letter to that of the next
+    span_two = lambda path: affine(path, a=2 * half / (path.bounds[2] - path.bounds[0]))
+    m[0x361] = span_two(line("M -.62 .1 C -.4 1.1 .4 1.1 .62 .1", wide, [0.6, 1, 0.6]))
     m[0x35C] = under(flip(m[0x361]))
-    m[0x35F] = under(dash(0, 0.62 * u), -0.05 * span)
-    m[0x35E] = dash(my, 0.62 * u)
-    m[0x360] = affine(m[TILDE], a=1.9)
-    m[0x35D] = affine(m[BREVE], a=1.9)
+    m[0x35F] = under(dash(0, half), -0.05 * span)
+    m[0x35E] = dash(my, half)
+    m[0x360] = span_two(m[TILDE])
+    m[0x35D] = span_two(m[BREVE])
 
     # Aliases with their own code points
     m[0x340], m[0x341] = m[GRAVE], m[ACUTE]

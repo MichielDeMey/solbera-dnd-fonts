@@ -7,7 +7,7 @@ from fontTools.ttLib.tables import otTables
 
 from .compose import BELOW, OVERLAY
 
-CLASSES = {"top": "TOP", "bottom": "BOTTOM", "ogonek": "OGONEK", "horn": "HORN", "center": "CENTER"}
+CLASSES = {"top": "TOP", "bottom": "BOTTOM", "ogonek": "OGONEK", "horn": "HORN", "center": "CENTER", "join_top": "JOIN_TOP", "join_bottom": "JOIN_BOTTOM"}
 DOTTED_I = ("TRK", "AZE", "CRT", "KAZ", "TAT", "KRK", "GAG")  # languages that tell i and ı apart
 
 
@@ -16,6 +16,8 @@ def mark_class(code):
         return "ogonek"
     if code == 0x31B:
         return "horn"
+    if 0x35C <= code <= 0x361:  # over or under the join of two letters
+        return "join_bottom" if code in BELOW else "join_top"
     if code in OVERLAY:
         return "center"
     return "bottom" if code in BELOW or code == 0x327 else "top"
@@ -39,8 +41,8 @@ def feature_source(marks, bases, dotless, romanian, dotted_i, mah, catalan, olds
         languages.append("CAT")
     out += [f"languagesystem latn {tag};" for tag in languages]
 
-    above = " ".join(g for g, (c, _, _) in marks.items() if c == "top")
-    below = " ".join(g for g, (c, _, _) in marks.items() if c in ("bottom", "ogonek"))
+    above = " ".join(g for g, (c, _, _) in marks.items() if c in ("top", "join_top"))
+    below = " ".join(g for g, (c, _, _) in marks.items() if c in ("bottom", "ogonek", "join_bottom"))
     if dotless:
         plain, bare = " ".join(dotless), " ".join(dotless.values())
         out.append(f"""@DOTTED = [{plain}]; @DOTLESS = [{bare}]; @ABOVE = [{above}]; @BELOW = [{below}];

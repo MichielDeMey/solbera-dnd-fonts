@@ -15,8 +15,9 @@
 3. Kerning: upstream pairs are unchanged and accented letters kern like plain ones.
    Where Homebrewery's spacing is taken over, no two letters, figures or signs touch:
    they did not upstream, and they do in Homebrewery's own files.
-4. Outlines: no new letter, figure or sign is missing or empty, and all marks
-   have zero width.
+4. Outlines: no new letter, figure or sign is missing or empty, all marks have zero
+   width, accents stand clear of their letter, and characters that are easily drawn
+   alike by mistake differ.
 5. Hinting: every glyph with an outline carries hints, unless it has no straight or
    level part to hint; those few must stay under 4% of the font.
 """
@@ -146,6 +147,29 @@ def crowded(bold, cmap, white=20):
     return out
 
 
+JOINED = {0x31B, 0x327, 0x328, *range(0x334, 0x339)}  # marks drawn onto the letter
+PIECES = {0x308: 2, 0x30A: 2, 0x30B: 2, 0x30F: 2, 0x324: 2, 0x325: 2}  # contours, if not one
+
+
+def touching(font, cmap):
+    """Accented letters with fewer parts than the letter and its marks have: some have merged."""
+    speck = 1e-4 * glyph_path(font, cmap[0x48]).bounds[3] ** 2 * 4  # left where outlines overlap
+    count = lambda name: sum(abs(c.area) > speck for c in union(glyph_path(font, name)).contours)
+    out = []
+    for code, name in cmap.items():
+        base, *marks = unicodedata.normalize("NFD", chr(code))
+        if not marks or unicodedata.combining(base) or not C.LATIN.count(chr(code)):
+            continue
+        apart = [ord(m) for m in marks if ord(m) not in JOINED]
+        if not apart or len(apart) < len(marks):
+            continue
+        above = any(unicodedata.combining(m) == 230 for m in marks)
+        plain = {"i": 0x131, "j": 0x237}.get(base, ord(base)) if above else ord(base)
+        if count(name) < count(cmap[plain]) + sum(PIECES.get(m, 1) for m in apart):
+            out.append(chr(code))
+    return out
+
+
 def same_shape(a, b, tolerance, rows=24):
     """Equal ink on nearly all horizontal cuts. One may just miss a corner that another hits."""
     low, high = b.bounds[1], b.bounds[3]
@@ -247,6 +271,12 @@ def check(config):
         drawn = {name for code, name in old_map.items() if chr(code) not in changed}
         problems += [f"{name} is badly drawn" for name in badly_drawn(new_glyphs, old_glyphs, sorted(drawn))]
         problems += [f"the marks of {char} are too close" for char in crowded(new_glyphs, new_map)]
+
+    if config.style != "ornate":  # ornaments may run into each other
+        problems += [f"the marks of {char} touch" for char in touching(new_glyphs, new_map)]
+    for one, two in ("£₤", "ƳỾ", "ƴỿ", "×∞", "SꞨ", "8Ꞩ", "PⱣ", "′ʼ"):
+        if same_outline(outline(new_glyphs, new_map[ord(one)]), outline(new_glyphs, new_map[ord(two)])):
+            problems.append(f"{one} and {two} look the same")
 
     # Kerning: pairs from upstream survive, and accented letters inherit them
     before = hb.Font(hb.Face(hb.Blob.from_file_path(str(ROOT / "sources" / config.upstream))))

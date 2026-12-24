@@ -2,7 +2,7 @@
 
 from . import charset as C, marks as M
 from .bold import name_bold
-from .compose import Composer
+from .compose import Composer, Glyph
 from .features import extend_kerning, feature_source, install, mark_class
 from .geometry import Path, move, skew
 from .source import Source
@@ -20,6 +20,13 @@ def build_font(sources, config, target):
     slant = config.slant
     lean = lambda path: skew(path, slant) if slant else path
     lean_point = lambda p: ((p[0] + p[1] * slant) * config.stretch, p[1])
+
+    def anchors(glyph):
+        """Where marks attach, a tie over two letters included."""
+        points = dict(glyph.anchors)
+        for side in ("top", "bottom"):
+            points[f"join_{side}"] = glyph.advance, points[side][1]
+        return {k: lean_point(p) for k, p in points.items()}
 
     for char in source.changed:
         writer.add(source.cmap[ord(char)], lean(source.path(char)), source.advance(char), ord(char))
@@ -53,14 +60,13 @@ def build_font(sources, config, target):
             names[char] = writer.cmap[ord(char)] = twin
         else:
             names[char] = writer.add(writer.name_for(char), lean(glyph.path), glyph.advance, ord(char))
-        bases.setdefault(names[char], {k: lean_point(p) for k, p in glyph.anchors.items()})
+        bases.setdefault(names[char], anchors(glyph))
         if glyph.base and glyph.base != char and source.has(glyph.base):
             inherits[names[char]] = source.cmap[ord(glyph.base)]
     for char, (path, advance) in signs.items():
         names[char] = writer.add(writer.name_for(char), lean(path), advance, ord(char))
         if char == "◌":
-            anchors = composer.anchors("o", source.small, path)
-            bases[names[char]] = {k: lean_point(p) for k, p in anchors.items()}
+            bases[names[char]] = anchors(Glyph(path, advance, anchors=composer.anchors("o", source.small, path)))
 
     _spaces(source, writer, names)
     oldstyle = {}
@@ -76,12 +82,14 @@ def build_font(sources, config, target):
         code = ord(char)
         kind = mark_class(code)
         o = composer.letter("o")
-        y = o.anchors[kind][1]
-        shape = move(table[code], -half, y)
+        joins = kind.startswith("join_")
+        y = o.anchors[kind.removeprefix("join_")][1]
+        x = 0 if joins else -half
+        shape = move(table[code], x, y)
         name = writer.add(writer.name_for(char), lean(shape), 0, code)
         b = shape.bounds
-        stack = (-half, b[3] - 0.45 * table["gap"]) if kind == "top" else (-half, b[1] + 0.35 * table["gap"])
-        marks[name] = (kind, lean_point((-half, y)), lean_point(stack))
+        stack = (x, b[3] - 0.45 * table["gap"]) if kind == "top" else (x, b[1] + 0.35 * table["gap"])
+        marks[name] = (kind, lean_point((x, y)), lean_point(stack))
 
     # Alternates reached through features
     dotless = {}
@@ -95,13 +103,13 @@ def build_font(sources, config, target):
             glyph = composer.letter(char, dotted=False) if not parts else _bare_accented(composer, char, *parts)
             name = writer.add(names[char] + ".dotless", lean(glyph.path), glyph.advance)
             dotless[names[char]] = name
-            bases[name] = {k: lean_point(p) for k, p in glyph.anchors.items()}
+            bases[name] = anchors(glyph)
     dotted_i = None
     if small.kind == "sc":
         # Small capitals show i without its dot; Turkish and its relatives need it back
         glyph = composer.accented("i", "i", [M.DOT])
         name = writer.add("i.dotted", lean(glyph.path), glyph.advance)
-        bases[name] = {k: lean_point(p) for k, p in glyph.anchors.items()}
+        bases[name] = anchors(glyph)
         dotted_i = (names["i"], name)
         inherits[name] = names["i"]
     romanian = {names[a]: names[b] for a, b in zip("ŞşŢţ", "ȘșȚț")}

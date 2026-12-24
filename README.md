@@ -39,7 +39,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 </details>
 
 <details>
-<summary><b>Scaly Sans Caps</b>: New characters, a repaired line height and hinting</summary>
+<summary><b>Scaly Sans Caps</b>: New characters, accents that stand clear of the letters in the Bolds, a repaired line height and hinting</summary>
 
 ![Scaly Sans Caps before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/scaly-sans-caps.png)
 
@@ -87,7 +87,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 - All of Latin-1, Latin Extended-A and Latin Extended Additional (including Vietnamese), and Latin Extended-B except 13 phonetic signs no orthography uses.
 - The African, Native American, Uyghur, Zhuang, Azerbaijani and historical letters from the other Latin blocks: `Ɓɓ Ɖɖ Əə Ɛɛ Ŋŋ Ɔɔ Ʉʉ Ʒʒ Ⱨⱨ Ꞌꞌ` and so on, plus `ẞ`.
 - Combining marks with anchors, so letters without a precomposed form also work: `ẹ́ ɔ̃ ɛ̀ m̃ n̓ Ė́`.
-- Modifier letters, quotation marks, guillemets, `¡ ¿ § № ª º`, currency signs, fractions, superscripts, and the ASCII signs some fonts lacked.
+- Modifier letters, quotation marks, guillemets, `¡ ¿ § № ª º ∞`, currency signs, fractions, superscripts, and the ASCII signs some fonts lacked.
 - Language forms: comma-below `ș ț` in Romanian text, `i` with its dot in Turkish and Azerbaijani small caps, `l·l` in Catalan, the real cedilla in Marshallese. Where an app does not pass on the language, stylistic set 1 (`ss01`) turns on the dotted small-cap `i`.
 - Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
 - Accented letters kern like the plain letter, in the fonts that have kerning.
@@ -101,7 +101,9 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Dungeon Drop Case: all accented letters were shown without their accents, and `ß` was an s.
 - Nodesto: `È É è é` are redrawn. Italic and Bold had none of the accents, Bold Italic only those on the lowercase, and the accents of the regular had a spike.
 - Scaly Sans: `¨` was a full stop.
-- Scaly Sans Caps: the line height was zero on macOS.
+- Scaly Sans Caps: the line height was zero on macOS, `∞` was a multiplication sign, `∕` was half as high as it should be, and the two strokes of `˝` touched.
+- Scaly Sans Caps Bold and Bold Italic: the accents touched the letters, and the ring of `Å å` was filled in. They now have the same room as in the regular.
+- Nodesto: `˜` stands at the height of an accent instead of in the middle of the line.
 
 **Taken over from Homebrewery**
 
@@ -122,6 +124,7 @@ File names, family names, and the shape and width of every character not listed 
 
 **Limits**
 
+- In Nodesto and Zatanna the curly quotes `‘ ’ “ ”` are straight, as in the original fonts.
 - The shapes are generated and were checked by eye and by script, not by native readers of each language. Corrections are welcome.
 
 **Building**

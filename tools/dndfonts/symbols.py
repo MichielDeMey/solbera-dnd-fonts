@@ -4,6 +4,8 @@ Only missing symbols are built. The drop-cap faces have no figures or punctuatio
 of their own; theirs are drawn in ornate.py.
 """
 
+import math
+
 from . import charset as C, marks as M, ornate
 from .geometry import (
     Nib, affine, center, clip, combine, ellipse, fit, mirror, move, parse, polygon, rect, scale,
@@ -178,12 +180,14 @@ class Symbols:
         pole = stroke(parse(f"M {c} {k.b - e} L {c} {k.H + e}"), Nib(self.t * 0.8, self.t * 0.8, k.nib.cap))
         return union(path, pole), k.w("c")
 
-    def pound(self):
+    def pound(self, bars=(0.46,)):
         k, w = self.k, 0.78 * self.k.Dw
         path = k.draw(w, ("M .95 .8 C .92 .93 .8 1 .64 1 C .42 1 .32 .88 .32 .72 C .32 .5 .44 .4 .4 .22 C .38 .1 .24 .03 .06 .0", dict(profile=[0.7, 1, 1, 0.8])),
                       ("M .0 .0 L 1 .0", {}))
-        bar = k.bar(0.06 * w, 0.74 * w, k.y(0.46), max(k.bar_t * 0.85, 0.3 * k.S))
-        return self.seat(union(path, bar))
+        t = max(k.bar_t * 0.85, 0.3 * k.S)
+        if len(bars) > 1:
+            t = min(t, 0.085 * self.h)
+        return self.seat(union(path, *(k.bar(0.06 * w, 0.74 * w, k.y(v), t) for v in bars)))
 
     def section(self):
         path = self.k.g("S")
@@ -314,7 +318,6 @@ class Symbols:
         return combine(path, move(self.dot(0.9), c[0], c[1])), self.k.w("O")
 
     def dotted_circle(self):
-        import math
         r = 0.3 * self.h
         d = 0.035 * self.h
         y = self.s.small.H / 2 if self.s.small.kind != "cap" else self.mid
@@ -391,9 +394,22 @@ class Symbols:
         return self.seat(combine(rect(0, d, t, m - 0.08 * self.h), rect(0, m + 0.08 * self.h, t, u)), 0.16 * self.h)
 
     def primes(self, count):
-        one = move(self.m[M.ACUTE], 0, self.k.H - self.m[M.ACUTE].bounds[3])
-        step = 0.13 * self.h + 0.4 * self.k.S
+        # steeper than an acute accent, and tapering to its foot
+        top, low, t = self.k.H, self.k.y(0.62), min(max(self.k.T, 0.72 * self.k.S), 0.13 * self.h)
+        lean = 0.12 * self.h
+        if self.k.style == "ink":
+            one = stroke(parse(f"M {lean} {top - t / 2} L 0 {low + t / 4}"), Nib(t, t, "round"), [1, 0.6])
+        else:
+            one = polygon([(lean - t / 2, top), (lean + t / 2, top), (0.22 * t, low), (-0.22 * t, low)])
+        step = t + 0.1 * self.h
         return self.seat(combine(*(move(one, i * step) for i in range(count))), 0.05 * self.h)
+
+    def infinity(self):
+        """Two bowls and one crossing: an 8 lying down."""
+        r, x, y, t = 0.2 * self.h, 0.27 * self.h, self.k.y(0.42), 0.85 * self.t
+        half = f"C {0.1 * self.h} {y + 0.12 * self.h} {0.16 * self.h} {y + r} {x + 0.02 * self.h} {y + r} C {x + 0.14 * self.h} {y + r} {x + 0.21 * self.h} {y + 0.6 * r} {x + 0.21 * self.h} {y} C {x + 0.21 * self.h} {y - 0.6 * r} {x + 0.14 * self.h} {y - r} {x + 0.02 * self.h} {y - r} C {0.16 * self.h} {y - r} {0.1 * self.h} {y - 0.12 * self.h} 0 {y}"
+        right = stroke(parse(f"M 0 {y} {half}"), Nib(t, t, "round"))
+        return self.seat(union(right, affine(right, a=-1)))
 
     def ellipsis(self):
         d = self.dot()
@@ -432,7 +448,8 @@ class Symbols:
 
     def at_sign(self):
         a = self.s.small.g("a")
-        size = 0.72 * self.h / (a.bounds[3] - a.bounds[1]) * 0.7
+        # as large as fits inside the ring with some room
+        size = (1.02 if self.drop and self.s.small.kind != "lc" else 0.86) * self.h / math.hypot(a.bounds[2] - a.bounds[0], a.bounds[3] - a.bounds[1])
         a = scale(a, size)
         c = center(a)
         a = move(a, -c[0], self.mid - c[1])
@@ -465,12 +482,13 @@ SIMPLE = {
     "‐": Symbols.like_hyphen, "‑": Symbols.like_hyphen, "˗": Symbols.like_hyphen,
     "·": Symbols.centered_dot, "‧": Symbols.centered_dot, "•": lambda s: s.seat(ellipse(0, s.k.y(0.45), 0.16 * s.h)),
     "…": Symbols.ellipsis, "′": lambda s: s.primes(1), "″": lambda s: s.primes(2), "ʹ": lambda s: s.primes(1), "ʺ": lambda s: s.primes(2),
-    "¢": Symbols.cent, "£": Symbols.pound, "₤": Symbols.pound, "¤": Symbols.currency_ring, "¥": lambda s: s.barred("Y", 0.22, 0.4, over=0.02),
+    "¢": Symbols.cent, "£": Symbols.pound, "₤": lambda s: s.pound((0.38, 0.55)), "¤": Symbols.currency_ring, "¥": lambda s: s.barred("Y", 0.22, 0.4, over=0.02),
     "€": lambda s: s.barred("C", 0.4, 0.6, x=0.72), "₣": lambda s: s.barred("F", 0.22, x=0.6), "₦": lambda s: s.barred("N", 0.4, 0.6, over=0.06),
     "₱": lambda s: s.barred("P", 0.66, 0.84, over=0.08), "₽": lambda s: s.barred("P", 0.22, x=0.7), "₧": Symbols.pesetas, "₺": Symbols.turkish_lira,
     "₫": lambda s: s.dong(), "№": Symbols.numero, "ℓ": lambda s: s.script_l(),
     "§": Symbols.section, "µ": Symbols.micro, "¶": Symbols.pilcrow, "©": lambda s: s.circled("C"), "®": lambda s: s.circled("R"), "™": Symbols.trademark,
     "¦": Symbols.broken_bar, "|": lambda s: s.pipe(), "‖": lambda s: s.pipe(2), "¬": Symbols.logical_not, "°": Symbols.degree, "±": Symbols.plus_minus,
+    "∞": Symbols.infinity,
     "+": Symbols.plus, "−": Symbols.minus, "×": Symbols.times, "÷": Symbols.divide, "˖": lambda s: s.plus(w=0.14),
     "†": Symbols.dagger, "‡": lambda s: s.dagger(True), "‰": Symbols.permille,
     "/": _strokes("M 0 -.08 L .8 1.08"), "\\": _strokes("M 0 1.08 L .8 -.08"), "⁄": _strokes("M 0 0 L .8 1"), "∕": _strokes("M 0 0 L .8 1"),

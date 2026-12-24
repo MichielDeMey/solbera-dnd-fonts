@@ -82,6 +82,21 @@ def slashed(k, letter, path=None, over=0.07, bottom=None, top=None, inset=0.12):
     return widen(k, union(path, k.slash(x0 + inset * w - o * 0.4, y0 - o, x1 - inset * w + o * 0.4, y1 + o)), k.w(letter))
 
 
+def oblique(k, letter, v=0.5):
+    """The Latvian stroke: a gentle slope through the middle, past the letter on both sides.
+
+    Any steeper and it would close the openings of S, which then reads as 8.
+    """
+    path = k.g(letter)
+    h, y = k.H - k.b, k.y(v)
+    band = ink_band(path, y - 0.16 * h, y + 0.16 * h)
+    if k.style == "ornate" and k.kind != "lc":
+        w = band[1] - band[0]
+        band = band[0] + 0.08 * w, band[1] - 0.08 * w
+    o, rise = 0.11 * h, 0.13 * h
+    return widen(k, union(path, k.slash(band[0] - o, y - rise, band[1] + o, y + rise)), k.w(letter))
+
+
 def tilde_through(k, path, x, y, width):
     t = k.source.small_marks if k.kind != "cap" else k.source.cap_marks
     mark = t[0x334]
@@ -189,7 +204,7 @@ def _(k):
 
 @caps("Ᵽ")
 def _(k):
-    return barred(k, "P", 0.24)
+    return barred(k, "P", 0.68, right=0.35)
 
 
 @caps("Ǥ")
@@ -219,7 +234,7 @@ def _(k):
 
 
 for _char, _letter in zip("ꞠꞢꞤꞦꞨ", "GKNRS"):
-    CAPS[_char] = lambda k, letter=_letter: slashed(k, letter, inset=0.0, over=-0.12)
+    CAPS[_char] = lambda k, letter=_letter: oblique(k, letter)
 
 CAPS["Ꟍ"] = lambda k: slashed(k, "S", inset=0.02)
 CAPS["Ꞹ"] = lambda k: slashed(k, "U", inset=0.05)
@@ -607,13 +622,17 @@ def _(k):
 
 
 def gha(k, o):
-    """O (or o) running on into an i-like stem."""
+    """O (or o) with a stem beside it, joined at the top and running below the line."""
     x0, y0, x1, y1 = o.bounds
-    o = fit(o, 0, y0, 0.78 * (x1 - x0), y1)
-    left, right = spans(o, k.y(0.5))[-1]
-    c = right - k.S / 2 if k.style != "ornate" else right - 0.8 * k.S
-    far = c + 0.5 * (x1 - x0) + 0.35 * k.S
-    link = tuple_stroke(k, f"M {c} {k.y(0.42)} C {c} {k.y(0.12)} {c + 0.12 * (far - c)} {k.b + k.T / 2} {c + 0.45 * (far - c)} {k.b + k.T / 2} C {c + 0.8 * (far - c)} {k.b + k.T / 2} {far} {k.y(0.12)} {far} {k.y(0.4)} L {far} {k.H - (k.S / 2 if k.nib.cap == 'round' else 0)}")
+    w = 0.86 * (x1 - x0)
+    o = fit(o, 0, y0, w, y1)
+    far = w + 0.12 * (x1 - x0) + 0.5 * k.S
+    # the top of the o runs on into the stem
+    top, end = min(k.H, y1) - k.T / 2, k.S / 2 if k.nib.cap == "round" else 0
+    link = union(
+        tuple_stroke(k, f"M {0.5 * w} {max(top, y1 - k.T / 2)} L {far} {top}", nib=Nib(k.T, k.T, k.nib.cap)),
+        tuple_stroke(k, f"M {far} {k.H - end} L {far} {0.75 * k.desc + end}"),
+    )
     return k.seat(union(o, link), k.sb)
 
 
@@ -733,6 +752,10 @@ def _(k):
         bowl = clip(p, x0=(x0 + x1) / 2, y0=k.y(0.3))
         bowl = subtract(bowl, rect(-1e4, -1e4, x1 + 0.02 * h, k.y(0.33)))
     drop = 0.17 * h
+    if k.style == "ink":
+        # its P is nearly all bowl, so the bowl is made smaller to show the stem above it
+        x, _, right, _ = bowl.bounds
+        return union(k.post((x0 + x1) / 2, k.b, k.H), fit(bowl, x, k.y(0.18), right, k.y(0.78))), k.w("P")
     if k.style in ("serif", "wedge"):
         post = k.g("I")
         i0, i1 = k.stem(post)
@@ -878,9 +901,21 @@ def _(k):
 
 @caps("Ỿ")
 def _(k):
+    """The Welsh y: its foot curls up into a loop."""
     path = k.g("Y")
-    x0, x1 = spans(path, k.y(0.9))[-1]
-    return widen(k, curl(k, path, (x0 + x1) / 2, k.y(0.86), "M 0 0 C .1 .4 .4 .5 .7 .3", 0.3 * (k.H - k.b)), k.w("Y"))
+    x0, x1 = k.stem(path, 0.2)
+    if k.style in ("serif", "wedge"):
+        path = strip_foot(k, path, x0, x1, k.y(0.14))
+        path = union(path, rect(x0, k.b, x1, k.y(0.16)))
+    return widen(k, foot_loop(k, path, x0, x1, k.b), k.w("Y"))
+
+
+def foot_loop(k, path, x0, x1, y):
+    """Add a ring standing on y, its right side in the upright x0..x1."""
+    t = max(k.T, 0.5 * k.S)
+    r = max(0.15 * (k.H - k.b), 2 * t)
+    cx = min(x1, x0 + t) - r
+    return subtract(union(path, ellipse(cx, y + r, r)), ellipse(cx, y + r, r - t))
 
 
 @caps("Ɡ")
@@ -1008,7 +1043,7 @@ LOWER["ŧ"] = lambda k: lbar(k, "t", 0.5 * k.H)
 LOWER["ɨ"] = lambda k: lbar(k, "i", 0.5 * k.H)
 LOWER["ɉ"] = lambda k: lbar(k, "j", 0.5 * k.H)
 LOWER["ɍ"] = lambda k: lbar(k, "r", 0.42 * k.H)
-LOWER["ᵽ"] = lambda k: lbar(k, "p", 0.5 * k.desc)
+LOWER["ᵽ"] = lambda k: lbar(k, "p", 0.5 * k.H, right=0.6)
 LOWER["ʉ"] = lambda k: through(k, "u", 0.5)
 LOWER["ɏ"] = lambda k: through(k, "y", 0.3, over=0.14)
 LOWER["ɇ"] = lambda k: slashed(k, "e", inset=0.05, top=k.H)
@@ -1016,11 +1051,8 @@ LOWER["ⱥ"] = lambda k: slashed(k, "a", inset=0.05, top=k.H)
 LOWER["ȼ"] = lambda k: slashed(k, "c", inset=0.05, top=k.H)
 LOWER["ⱦ"] = lambda k: slashed(k, "t", inset=0.05)
 LOWER["ø"] = lambda k: slashed(k, "o", inset=0.08, top=k.H)
-LOWER["ꞡ"] = lambda k: slashed(k, "g", inset=0.0, over=-0.02, bottom=0.05 * k.H, top=0.95 * k.H)
-LOWER["ꞣ"] = lambda k: slashed(k, "k", inset=0.0, over=-0.05, top=0.95 * k.H)
-LOWER["ꞥ"] = lambda k: slashed(k, "n", inset=0.0, over=-0.12, top=k.H)
-LOWER["ꞧ"] = lambda k: slashed(k, "r", inset=0.0, over=-0.12, top=k.H)
-LOWER["ꞩ"] = lambda k: slashed(k, "s", inset=0.0, over=-0.05, top=k.H)
+for _char, _letter in zip("ꞡꞣꞥꞧꞩ", "gknrs"):
+    LOWER[_char] = lambda k, letter=_letter: oblique(k, letter)
 LOWER["ꟍ"] = lambda k: slashed(k, "s", inset=0.02, top=k.H)
 LOWER["ꞹ"] = lambda k: slashed(k, "u", inset=0.05, top=k.H)
 LOWER["ɵ"] = CAPS["Ɵ"]
@@ -1435,16 +1467,16 @@ def _(k):
 
 @lower("ꞵ")
 def _(k):
-    if k.source.has("ß"):
-        path = k.source.path("ß")
-        x0, x1 = stem_of(k, path, 0.35 * k.H)
-        if k.style == "serif":
-            path = subtract(path, rect(x0 - 2 * k.S, -1e4, x1 + 0.6 * k.S, 0.12 * k.H))
-        path = subtract(path, rect(-1e4, 0.3 * k.H, x0, k.H * 1.2))
-        return union(path, k.post((x0 + x1) / 2, k.desc, 0.4 * k.H)), k.source.advance("ß")
-    path, w = LOWER["ß"](k)
-    x0, x1 = stem_of(k, path, 0.35 * k.H)
-    return union(path, k.post((x0 + x1) / 2, k.desc, 0.4 * k.H)), w
+    """Both bowls closed, unlike the sharp s."""
+    w, top, t = 0.86 * k.Ow, k.asc, k.T / 2
+    y = lambda v: v * top
+    waist = y(0.56)
+    path = union(
+        rect(-k.S / 2, k.desc, k.S / 2, y(0.72)),
+        tuple_stroke(k, f"M 0 {y(0.7)} C 0 {y(0.92)} {0.18 * w} {top - t} {0.42 * w} {top - t} C {0.66 * w} {top - t} {0.78 * w} {y(0.92)} {0.78 * w} {y(0.79)} C {0.78 * w} {y(0.65)} {0.6 * w} {waist} {0.34 * w} {waist}", [1, 1, 1, 0.8]),
+        tuple_stroke(k, f"M {0.34 * w} {waist} C {0.7 * w} {waist} {0.92 * w} {y(0.45)} {0.92 * w} {y(0.27)} C {0.92 * w} {y(0.1)} {0.72 * w} {t} {0.46 * w} {t} C {0.24 * w} {t} {0.08 * w} {y(0.03)} 0 {y(0.1)}", [0.8, 1, 1, 0.8]),
+    )
+    return k.seat(path, 1.1 * k.sb, 0.8 * k.sb)
 
 
 @lower("ꭓ", "χ")
@@ -1459,6 +1491,9 @@ LOWER["ꞷ"] = lambda k: CAPS["Ꞷ"](k)
 
 @lower("ĸ")
 def _(k):
+    if k.style == "ornate":  # cut off at this height its k is an n
+        w = 0.8 * k.Ow
+        return k.seat(union(k.post(k.S / 2, 0, k.H), k.draw(w, "M .1 .42 L .95 1", ("M .38 .6 L 1 0", {}))), k.sb)
     path = clip(k.g("k"), y1=k.H)
     return path, k.w("k")
 
@@ -1542,7 +1577,15 @@ def _(k):
 
 
 LOWER["ỽ"] = lambda k: CAPS["Ỽ"](k)
-LOWER["ỿ"] = lambda k: lc_arm_hooked(k, "y")
+
+
+@lower("ỿ")
+def _(k):
+    path = k.g("y")
+    low = 0.62 * k.desc
+    x0, x1 = spans(path, low)[-1]
+    path = subtract(clip(path, y0=low), rect(-1e4, -1e4, x0, -0.1 * k.H))  # the old tail
+    return widen(k, foot_loop(k, path, x0, x1, low - 0.06 * k.H), k.w("y"))
 
 
 # --- which recipe draws which character ---------------------------------------------------

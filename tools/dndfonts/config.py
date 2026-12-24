@@ -31,6 +31,9 @@ class FontConfig:
     bold: Weight | None = None
     # letters that are rebuilt, but whose accents are the ones to rebuild with
     donors: str = ""
+    # white to add between a letter and the accents above it, in ems: for a Bold whose
+    # letters were made heavier without moving the accents out of the way
+    raised: float = 0
     # Homebrewery's version, whose letter sizes and spacing are better than the original's
     fit: str = ""
     # a font whose upright full-height figures replace the old-style ones
@@ -57,6 +60,10 @@ MR_EAVES_BOLD = Weight(
 CEDILLA, CEDILLA_BOLD = (("Homebrewery/Scaly Sans Caps.woff2", extra) for extra in (0, 0.035))
 FIGURES, FIGURES_BOLD = "Scaly Sans Caps/Scaly Sans Caps.otf", "Homebrewery/Scaly Sans Bold.woff2"
 ACCENTED = "".join(c for c in map(chr, range(0xC0, 0x180)) if decomposition(c))
+# The infinity sign of Scaly Sans Caps is a multiplication sign, its division slash is
+# half as high as it should be, the strokes of its double acute touch, and in the Bold ones the accents touch the letters
+CAPS_SIGNS = "∞∕˝"
+CAPS_BOLD = {"rebuild": CAPS_SIGNS + ACCENTED, "donors": "".join(c for c in ACCENTED if c not in "Åå"), "raised": 0.038}
 
 FONTS = (
     FontConfig("Bookinsanity/Bookinsanity.otf", "mixed", style="serif"),
@@ -67,10 +74,10 @@ FONTS = (
     FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild="¨", figures=FIGURES, cedilla=CEDILLA),
     FontConfig("Scaly Sans/Scaly Sans Bold.otf", "mixed", rebuild="¨", figures=FIGURES_BOLD, cedilla=CEDILLA_BOLD),
     FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild="¨", figures=FIGURES_BOLD, cedilla=CEDILLA_BOLD),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", cedilla=CEDILLA),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126, cedilla=CEDILLA),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps", cedilla=CEDILLA_BOLD),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126, cedilla=CEDILLA_BOLD),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", rebuild=CAPS_SIGNS, cedilla=CEDILLA),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126, rebuild=CAPS_SIGNS, cedilla=CEDILLA),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps", cedilla=CEDILLA_BOLD, **CAPS_BOLD),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126, cedilla=CEDILLA_BOLD, **CAPS_BOLD),
     FontConfig("Mr Eaves/Mr Eaves Small Caps.otf", **MR_EAVES),
     FontConfig(
         "Mr Eaves/Mr Eaves Small Caps Bold.otf",
@@ -80,16 +87,16 @@ FONTS = (
         **{**MR_EAVES, "rebuild": MR_EAVES["rebuild"] + ACCENTED},
         donors="".join(c for c in ACCENTED if c not in MR_EAVES["rebuild"]),
     ),
-    FontConfig("Nodesto Caps Condensed/Nodesto Caps Condensed.otf", "smallcaps", style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed.woff2"),
-    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed Italic.woff2"),
-    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold.otf", "smallcaps", style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed Bold.woff2"),
-    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé", fit="Homebrewery/Nodesto Caps Condensed Bold Italic.woff2"),
+    FontConfig("Nodesto Caps Condensed/Nodesto Caps Condensed.otf", "smallcaps", style="wedge", rebuild="ÈÉèé˜", fit="Homebrewery/Nodesto Caps Condensed.woff2"),
+    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé˜", fit="Homebrewery/Nodesto Caps Condensed Italic.woff2"),
+    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold.otf", "smallcaps", style="wedge", rebuild="ÈÉèé˜", fit="Homebrewery/Nodesto Caps Condensed Bold.woff2"),
+    FontConfig("Nodesto Caps Condensed/NodestoCapsCondensed-Bold Italic.otf", "smallcaps", slant=0.2126, style="wedge", rebuild="ÈÉèé˜", fit="Homebrewery/Nodesto Caps Condensed Bold Italic.woff2"),
     FontConfig(
         "Nodesto Caps Condensed/Nodesto Caps Wide.otf",
         "smallcaps",
         style="wedge",
         source="Nodesto Caps Condensed/Nodesto Caps Condensed.otf",
-        rebuild="ÈÉèé",
+        rebuild="ÈÉèé˜",
         fit="Homebrewery/Nodesto Caps Condensed.woff2",
         stretch=1.6,
         family="Nodesto Caps Wide",

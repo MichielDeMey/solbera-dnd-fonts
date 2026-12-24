@@ -1,10 +1,11 @@
 """Letters with diacritics: where marks attach, and how several of them stack."""
 
+import math
 from dataclasses import dataclass, field
 
 from . import marks as M
 from .charset import decompose, is_capital
-from .geometry import Path, combine, contours, ink_band, intersect, move, scale, spans, union
+from .geometry import Path, combine, contours, flatten, ink_band, intersect, move, scale, spans, union
 from .letters import build, dotless
 
 ASIDE = {M.GRAVE, M.ACUTE, M.HOOK}  # these sit beside a circumflex, not on it
@@ -12,7 +13,7 @@ ATTACHED = {M.CEDILLA, M.OGONEK, M.HORN, 0x334, 0x335, 0x336, 0x337, 0x338}
 OVERLAY = {0x334, 0x335, 0x336, 0x337, 0x338}
 BELOW = {*range(0x316, 0x31A), *range(0x31C, 0x334), 0x339, 0x33A, 0x33B, 0x347, 0x348, 0x35C, 0x35F}
 SOFT_DOTTED = set("ijɨɉʝ")
-COMMA_CEDILLA = set("GKLNRgklnr")  # Latvian: the "cedilla" is a comma below
+COMMA_CEDILLA = set("DGKLNRdgklnr")  # Latvian and Livonian: the "cedilla" is a comma below
 SIDE_CARON = set("dtlL")  # Czech and Slovak ď ť ľ Ľ
 DIGRAPHS = {
     "Ĳ": "IJ", "ĳ": "ij", "ŉ": "ʼn", "Ŀ": "L·", "ŀ": "l·", "Ǆ": "DŽ", "ǅ": "Dž", "ǆ": "dž", "Ǉ": "LJ", "ǈ": "Lj",
@@ -36,6 +37,36 @@ def overlaps(a, b):
 
 def join(path, mark):
     return union(path, mark) if overlaps(path, mark) else combine(path, mark)
+
+
+def outline_points(path, low=-1e4):
+    """Points along the outline above `low`, close enough together to measure distances."""
+    out = []
+    for poly in flatten(path):
+        for p, q in zip(poly, poly[1:] + poly[:1]):
+            if max(p[1], q[1]) < low:
+                continue
+            n = max(1, int(math.dist(p, q) / 12))
+            out += [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(n)]
+    return out
+
+
+def clear(mark, path, white, limit, dx=0, dy=1):
+    """The mark, moved up (or along dx, dy) until there is some white between it and the letter."""
+    y0 = mark.bounds[1]
+    if path.bounds[3] < y0 - white:
+        return mark
+    above = outline_points(mark)
+    under = outline_points(path, y0 - 2 * white)
+    step, way = white / 8, 0
+
+    def close(p, q):
+        x, y = p[0] + way * dx - q[0], p[1] + way * dy - q[1]
+        return abs(x) < white and x * x + y * y < white * white
+
+    while way < limit and any(close(p, q) for p in above for q in under):
+        way += step
+    return move(mark, way * dx, way * dy) if way else mark
 
 
 class Composer:
@@ -208,6 +239,9 @@ class Composer:
                 placed = move(shape, x, y)
                 if previous:
                     placed = move(placed, 0, max(0, previous[1].bounds[3] + clearance - placed.bounds[1]))
+            if case.style != "ornate" or case.kind == "lc":
+                em = self.source.upm
+                placed = clear(placed, path, 0.022 * em, (0.12 if previous else 0.06) * em)
             path = join(path, placed)
             at["top"] = (x, max(placed.bounds[3], y) - 0.45 * table["gap"])
             previous = (mark, placed)
@@ -238,6 +272,10 @@ class Composer:
         edge = max((spans(path, top - f * case.H) or [(0, path.bounds[0])])[-1][1] for f in (0.06, 0.12, 0.18, 0.24))
         x = edge + (0.12 if case.kind == "lc" else 0.09) * (case.H - case.b)
         comma = move(comma, x - comma.bounds[0], top - comma.bounds[3])
+        if case.style != "ornate":
+            em = self.source.upm
+            # the crossbar of t is below the comma, the serif of L beside it
+            comma = clear(comma, path, 0.022 * em, 0.15 * em, *((0.5, 0.87) if base == "t" else (1, 0)))
         path = join(path, comma)
         need = comma.bounds[2] + (0.02 if case.kind == "lc" else -0.1) * case.H
         return path, max(advance, need)

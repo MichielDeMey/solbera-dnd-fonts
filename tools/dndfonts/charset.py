@@ -41,7 +41,7 @@ MODIFIERS = list("ʹʺʻʼʽʾʿˆˇˈˉˊˋˌːˑ˖˗˘˙˚˛˜˝ˮ˥˦˧˨˩�
 
 ASCII_SYMBOLS = list("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
 FIGURES = list("0123456789")  # only the drop-cap faces lack them
-SYMBOLS = list("¡¢£¤¥¦§¨©«¬®¯°±´µ¶·¸»¿×÷–—―‖‘’‚‛“”„‟†‡•…‰′″‹›⁄−€™∕‐‑‧⁊⸗₣₤₦₧₫₱₺₽№ℓ◌")
+SYMBOLS = list("¡¢£¤¥¦§¨©«¬®¯°±´µ¶·¸»¿×÷–—―‖‘’‚‛“”„‟†‡•…‰′″‹›⁄−€™∞∕‐‑‧⁊⸗₣₤₦₧₫₱₺₽№ℓ◌")
 PUNCTUATION = list("¡¿‘’‚“”„–—…«»‹›")  # what stands against a letter, besides the ASCII signs
 SUPERIORS = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789"))
 INFERIORS = dict(zip("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
