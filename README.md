@@ -103,6 +103,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Scaly Sans: `¨` was a full stop. In the Regular, Italic and Bold Italic, `€` was as low as a small letter; it now matches the figures.
 - Scaly Sans Caps: the line height was zero on macOS, `∞` was a multiplication sign, `∕` was half as high as it should be, and the two strokes of `˝` touched.
 - Scaly Sans Caps Bold and Bold Italic: the accents touched the letters, and the ring of `Å å` was filled in. They now have the same room as in the regular.
+- The acute stood too far to the right in some letters, and is moved to the left: `É` in Scaly Sans and its Italic, `É é` in Scaly Sans Caps and its Italic, `Ý` in Scaly Sans Bold Italic, `Ú Ý ý` in Bookinsanity Bold, and `Ý ý` in Bookinsanity Bold Italic.
 - The cedilla in `Ş Ţ` and the like is the one of the font’s own `ç`, where it has one.
 - Nodesto: `˜` stands at the height of an accent instead of in the middle of the line.
 

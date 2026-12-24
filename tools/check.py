@@ -7,6 +7,7 @@
    mark is really attached to its base (positioned by GPOS, not left floating).
 2. Upstream: every character the original font had still exists, with the same
    advance width and outline, unless tools/dndfonts/config.py lists it as wrong.
+   Where the config moves an accent, the letter below it is unchanged and so is the width.
    A Bold drawn from the regular has the same heights and the same number of parts and
    counters, more weight, and advance widths that are all wider by the same amount.
    Its marks keep clear of the letter and of each other.
@@ -42,7 +43,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from dndfonts import charset as C, spacing  # noqa: E402
 from dndfonts.bold import at, curves  # noqa: E402
 from dndfonts.config import FONTS  # noqa: E402
-from dndfonts.geometry import affine, glyph_path, spans, union  # noqa: E402
+from dndfonts.geometry import affine, contours, glyph_path, move, spans, union  # noqa: E402
 from dndfonts.source import Source  # noqa: E402
 
 # Listed in the database but not letters of the language: circled letters, a
@@ -113,6 +114,15 @@ def same_outline(a, b, tolerance=0.1):
     if [op for op, _ in a] != [op for op, _ in b]:
         return False
     return all(abs(p[i] - q[i]) <= tolerance for (_, ps), (_, qs) in zip(a, b) for p, q in zip(ps, qs) if p and q for i in (0, 1))
+
+
+def only_accent_moved(new, old, left):
+    """The same letter in the same place, with only the accent, its highest part, moved to the left."""
+    new, old = (sorted(contours(path), key=lambda c: c.bounds[1]) for path in (new, old))
+    if len(new) != len(old) or len(old) < 2:
+        return False
+    old[-1] = move(old[-1], -left)
+    return all(abs(p - q) <= 1 for a, b in zip(new, old) for p, q in zip((*a.bounds, a.area**0.5), (*b.bounds, b.area**0.5)))
 
 
 def badly_drawn(bold, regular, names):
@@ -264,6 +274,10 @@ def check(config):
             continue
         if new_glyphs[new_map[code]].width != widen(old_glyphs[name].width):
             problems.append(f"width changed U+{code:04X}")
+        elif chr(code) in config.accent_left:
+            left = config.accent_left[chr(code)] * glyph_path(old_glyphs, old_map[ord("H")]).bounds[3]
+            if not only_accent_moved(glyph_path(new_glyphs, new_map[code]), glyph_path(old_glyphs, name), left):
+                problems.append(f"more than the accent changed U+{code:04X}")
         elif not config.bold and not same_outline(outline(new_glyphs, new_map[code]), outline(old_glyphs, name)):
             problems.append(f"outline changed U+{code:04X}")
 

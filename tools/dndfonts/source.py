@@ -1,13 +1,14 @@
 """A font as published upstream, read as upright outlines."""
 
 from functools import cached_property
+from unicodedata import normalize
 
 from fontTools.ttLib import TTFont
 
 from .bold import draw_bold
 from .case import Case
 from .config import FONTS
-from .geometry import affine, glyph_path, heavier, skew
+from .geometry import affine, combine, contours, glyph_path, heavier, move, skew
 from .marks import build_marks
 from .refit import Fit
 
@@ -42,7 +43,7 @@ class Source:
     @property
     def changed(self):
         """Upstream characters that keep their glyph, but resized or moved."""
-        return [c for c in map(chr, self.cmap) if c in self.good and c in self.fit]
+        return [c for c in map(chr, self.cmap) if c in self.good and (c in self.fit or c in self.config.accent_left)]
 
     def has(self, char):
         return char in self.good
@@ -55,8 +56,19 @@ class Source:
             if char in self.fit:
                 sx, sy, dx, dy, _ = self.fit.table[char]
                 path = affine(path, a=sx, d=sy, e=dx, f=dy)
-            self._paths[char] = skew(path, -self.config.slant) if self.config.slant else path
+            path = skew(path, -self.config.slant) if self.config.slant else path
+            if char in self.config.accent_left:
+                path = self._accent_moved(char, path)
+            self._paths[char] = path
         return self._paths[char]
+
+    def _accent_moved(self, char, path):
+        """The letter as it is, its accent further to the left."""
+        height = self.path("H").bounds[3]
+        base = self.path(normalize("NFD", char)[0]).bounds[3]
+        parts = [(c, c.bounds[1] > 0.96 * base) for c in contours(path)]
+        assert sum(up for _, up in parts) == 1, char
+        return combine(*(move(c, -self.config.accent_left[char] * height) if up else c for c, up in parts))
 
     def advance(self, char):
         if char in self.figures:

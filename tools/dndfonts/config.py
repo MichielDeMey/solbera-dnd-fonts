@@ -36,6 +36,8 @@ class FontConfig:
     raised: float = 0
     # Homebrewery's version, whose letter sizes and spacing are better than the original's
     fit: str = ""
+    # accents that stand too far to the right: how far to move each to the left, as a part of the capital height
+    accent_left: dict = field(default_factory=dict)
     # a font whose upright full-height figures replace the old-style ones
     figures: str = ""
     # an upright font of the same design, and the signs to take from it
@@ -71,19 +73,21 @@ CAPS_SIGNS = "∞∕˝"
 SISTER, SISTER_BOLD = ({"sister": f"Scaly Sans/Scaly Sans{bold}.otf", "signs": "@#'\"^¤¥×©®™«»°•"} for bold in ("", " Bold"))
 # except in the Bold, the euro is as low as a small letter, beside full-height figures
 SCALY = "¨€"
+# their acutes are off by twice as much as their graves; the Bold ones are the measure
+CAPS_ACUTE = {"accent_left": {"É": 0.045, "é": 0.03}}
 CAPS_BOLD = {"rebuild": CAPS_SIGNS + ACCENTED, "donors": "".join(c for c in ACCENTED if c not in "Åå"), "raised": 0.038}
 
 FONTS = (
     FontConfig("Bookinsanity/Bookinsanity.otf", "mixed", style="serif"),
     FontConfig("Bookinsanity/Bookinsanity Italic.otf", "mixed", slant=0.248, style="serif"),
-    FontConfig("Bookinsanity/Bookinsanity Bold.otf", "mixed", style="serif"),
-    FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", slant=0.248, style="serif"),
-    FontConfig("Scaly Sans/Scaly Sans.otf", "mixed", rebuild=SCALY, figures=FIGURES),
-    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES),
+    FontConfig("Bookinsanity/Bookinsanity Bold.otf", "mixed", style="serif", accent_left={"Ú": 0.06, "Ý": 0.065, "ý": 0.05}),
+    FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", slant=0.248, style="serif", accent_left={"Ý": 0.035, "ý": 0.025}),
+    FontConfig("Scaly Sans/Scaly Sans.otf", "mixed", rebuild=SCALY, figures=FIGURES, accent_left={"É": 0.04}),
+    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES, accent_left={"É": 0.03}),
     FontConfig("Scaly Sans/Scaly Sans Bold.otf", "mixed", rebuild="¨", figures=FIGURES_BOLD),
-    FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES_BOLD),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", rebuild=CAPS_SIGNS, cedilla="Scaly Sans/Scaly Sans.otf", **SISTER),
-    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126, rebuild=CAPS_SIGNS, cedilla="Scaly Sans/Scaly Sans.otf", **SISTER),
+    FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES_BOLD, accent_left={"Ý": 0.045}),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", rebuild=CAPS_SIGNS, cedilla="Scaly Sans/Scaly Sans.otf", **SISTER, **CAPS_ACUTE),
+    FontConfig("Scaly Sans Caps/Scaly Sans Caps Italic.otf", "smallcaps", slant=0.2126, rebuild=CAPS_SIGNS, cedilla="Scaly Sans/Scaly Sans.otf", **SISTER, **CAPS_ACUTE),
     FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold.otf", "smallcaps", cedilla="Scaly Sans/Scaly Sans Bold.otf", **CAPS_BOLD, **SISTER_BOLD),
     FontConfig("Scaly Sans Caps/Scaly Sans Caps Bold Italic.otf", "smallcaps", slant=0.2126, cedilla="Scaly Sans/Scaly Sans Bold.otf", **CAPS_BOLD, **SISTER_BOLD),
     FontConfig("Mr Eaves/Mr Eaves Small Caps.otf", **MR_EAVES),
