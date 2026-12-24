@@ -22,6 +22,10 @@
 
 .hint { max-width: 46em; margin: 16px 0 24px; padding: 0 6cqw; font-size: 15px; line-height: 1.45 }
 
+.characters nav { padding: 0 6cqw 28px }
+.characters nav ul { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; padding: 0; list-style: none }
+.characters nav a { display: block; padding: 7px 0; font: 500 16px/1.3 var(--sans) }
+
 /* On a narrow screen the table scrolls in its own box, so that both its headings stay in view */
 .matrix { max-height: 92vh; max-height: 92dvh; overflow: auto; border-block: 2px solid var(--text) }
 .matrix:focus-visible { outline-offset: -2px }
@@ -57,6 +61,7 @@
   text-align: left;
 }
 
+.matrix tbody { scroll-margin-top: 40px }
 .matrix table { --line: color-mix(in srgb, var(--text) 18%, transparent) }
 .matrix tbody :is(th, td) { border-bottom: 1px solid var(--line) }
 
@@ -82,7 +87,7 @@
 
 /* Here the capitals should have about the same height, not the words the same length */
 .matrix .nodesto { --scale: 1.1 }
-.matrix .solbera { --scale: 1.25 }
+.matrix .solbera { --scale: 1.1; padding-top: 10px }
 .matrix :is(.mr-eaves, .scaly-caps) { --scale: 1.2 }
 .matrix .zatanna { --scale: 1.1 }
 .matrix .dungeon { --scale: 1.05 }
@@ -93,6 +98,16 @@
 .matrix td i { background: var(--button); font-style: inherit }
 .matrix td:has(small) { font: 400 12px/1.2 var(--sans); white-space: normal }
 .matrix td small { font-size: inherit; opacity: .78 }
+
+/* A dash where the font lacks the character */
+[data-style="regular"] [data-not~="regular"],
+[data-style="bold"] [data-not~="bold"],
+[data-style="italic"] [data-not~="italic"],
+[data-style="bold-italic"] [data-not~="bold-italic"] { font-size: 0 }
+[data-style="regular"] [data-not~="regular"]::after,
+[data-style="bold"] [data-not~="bold"]::after,
+[data-style="italic"] [data-not~="italic"]::after,
+[data-style="bold-italic"] [data-not~="bold-italic"]::after { content: "–"; font: 400 20px/1 var(--sans); opacity: .6 }
 
 [data-style^="bold"] td { font-weight: 700 }
 [data-style$="italic"] td { font-style: italic }

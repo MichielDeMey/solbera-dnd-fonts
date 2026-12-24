@@ -26,6 +26,11 @@ FACE = """@font-face {{
 """
 
 
+def style(path):
+    """regular, bold, italic or bold-italic."""
+    return "-".join(word.lower() for word in ("Bold", "Italic") if word in path.stem) or "regular"
+
+
 def webfont(source, target):
     """Write a WOFF2 copy of the font."""
     font = TTFont(source, recalcTimestamp=False)
@@ -41,11 +46,10 @@ def webfonts(root, out):
         for folder, name in FAMILIES.items():
             for path in sorted((root / folder).glob("*.otf")):
                 family = "Nodesto Caps Wide" if path.stem == "Nodesto Caps Wide" else name
-                bold, italic = "Bold" in path.stem, "Italic" in path.stem
-                label = "-".join(["bold"] * bold + ["italic"] * italic) or "regular"
+                label = style(path)
                 url = f"fonts/{family.lower().replace(' ', '-')}-{label}.woff2"
                 jobs.append(pool.submit(webfont, path, out / url))
-                faces.append(FACE.format(family=family, url=url, weight=700 if bold else 400, style="italic" if italic else "normal"))
+                faces.append(FACE.format(family=family, url=url, weight=700 if "bold" in label else 400, style="italic" if "italic" in label else "normal"))
         for job in jobs:
             job.result()
     (out / "fonts.css").write_text("\n".join(faces), "utf-8")
