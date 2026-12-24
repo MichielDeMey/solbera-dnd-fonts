@@ -11,7 +11,7 @@ from .geometry import combine, contours
 from .hint import hint_cff, hint_truetype
 
 VERSION = "3.000"
-CREDIT = "Extended Latin: all Latin-script languages (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
+CREDIT = "Extended Latin: all Latin-script languages, by Michiel De Mey (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
 
 
 def without_specks(path):
