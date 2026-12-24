@@ -7,3 +7,4 @@
 !.github
 __pycache__/
 _site/
+_package/

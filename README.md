@@ -137,7 +137,7 @@ python tools/site.py
 python -m http.server -d _site
 ```
 
-`tools/homebrewery.py` writes the web fonts for Homebrewery into a checkout of its repository.
+`tools/homebrewery.py` builds the npm package with the web fonts for Homebrewery into `_package/`.
 
 Recipes for letters are in `tools/dndfonts/letters.py`, diacritics in `marks.py`, the ornamented drop-cap characters in `ornate.py`, hinting in `hint.py`, the sizes and spacing from Homebrewery in `refit.py`, the Mr Eaves Bold in `bold.py` with its hand-drawn parts in `redrawn.py`, and per-font settings in `config.py`.
 

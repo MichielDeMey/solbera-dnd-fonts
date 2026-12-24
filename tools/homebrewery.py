@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Write the web fonts Homebrewery uses into a checkout of its repository.
+"""Build the npm package with the web fonts Homebrewery uses into _package/.
 
     pip install -r tools/requirements-site.txt
-    python tools/homebrewery.py ../homebrewery
+    python tools/homebrewery.py
+    npm publish ./_package
 
-Its files keep their names and line metrics, so its stylesheets need no change and
-no line of text moves up or down. To stay small they hold the letters of
-the European languages, Turkish and Vietnamese, and are not hinted, like the old ones.
+The files have the names and line metrics of the fonts Homebrewery had, so its
+stylesheets need no change and no line of text moves up or down. To stay small they
+hold the letters of the European languages, Turkish and Vietnamese, and are not hinted.
 """
 
-import sys
+import json
+import shutil
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -19,8 +21,11 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
+from dndfonts.writer import VERSION
+
 ROOT = Path(__file__).resolve().parent.parent
-FOLDER = "themes/fonts/5e"
+PACKAGE = ROOT / "_package"
+NAME = "dnd-gent-fonts"
 
 FILES = {
     **{f"Bookinsanity{s}": f"Bookinsanity/Bookinsanity{s}" for s in ("", " Bold", " Italic", " Bold Italic")},
@@ -31,6 +36,27 @@ FILES = {
     **{f"Nodesto Caps Condensed {s}": f"Nodesto Caps Condensed/NodestoCapsCondensed-{s}" for s in ("Bold", "Italic", "Bold Italic")},
     "Nodesto Caps Wide": "Nodesto Caps Condensed/Nodesto Caps Wide",
     "Solbera Imitation Tweak": "Solbera Imitation/Solbera Imitation",
+}
+# Homebrewery's line metrics, in font units: ascent and descent for hhea, for OS/2 typo
+# (with its line gap) and for OS/2 win, and whether the typo ones are to be used
+BOOK, SCALY, NODESTO = (782, -234), (839, -240), (1716, -418)
+METRICS = {
+    "Bookinsanity": (BOOK, (*BOOK, 0), (911, 220), False),
+    "Bookinsanity Bold": (BOOK, (*BOOK, 0), (908, 225), False),
+    "Bookinsanity Italic": (BOOK, (*BOOK, 0), (908, 218), False),
+    "Bookinsanity Bold Italic": (BOOK, (*BOOK, 0), (908, 225), False),
+    "Scaly Sans": ((874, -258), (874, -258, 0), (874, 258), True),
+    "Scaly Sans Bold": (SCALY, (*SCALY, 0), (868, 252), False),
+    "Scaly Sans Italic": (SCALY, (*SCALY, 0), (874, 256), False),
+    "Scaly Sans Bold Italic": (SCALY, (*SCALY, 0), (872, 257), False),
+    "Scaly Sans Caps": ((700, -300), (700, -300, 0), (868, 245), False),
+    "Mr Eaves Small Caps": ((750, -170), (433, -195, 47), (816, 267), False),
+    "Nodesto Caps Condensed": (NODESTO, (*NODESTO, 0), (1441, 158), False),
+    "Nodesto Caps Condensed Bold": (NODESTO, (*NODESTO, 0), (1461, 178), False),
+    "Nodesto Caps Condensed Italic": (NODESTO, (*NODESTO, 0), (1441, 158), False),
+    "Nodesto Caps Condensed Bold Italic": (NODESTO, (*NODESTO, 0), (1461, 178), False),
+    "Nodesto Caps Wide": (NODESTO, (*NODESTO, 0), (1441, 158), False),
+    "Solbera Imitation Tweak": ((1606, -212), (1638, -410, 0), (1606, 212), False),
 }
 # Latin-1, Latin Extended-A, Romanian, Vietnamese, combining marks, and signs
 UNICODES = [
@@ -70,32 +96,52 @@ def fit_drop_caps(font):
 
 
 def export(source, target):
-    font, old = TTFont(source), TTFont(target)
+    font = TTFont(source, recalcTimestamp=False)  # the same input gives the same file
     options = Options(layout_features=FEATURES, hinting=False, desubroutinize=True, drop_tables=["FFTM", "DSIG"], name_IDs=["*"], notdef_outline=True, glyph_names=False)
     subsetter = Subsetter(options)
     subsetter.populate(unicodes=UNICODES)
     subsetter.subset(font)
     if "Solbera" in target.stem:
         fit_drop_caps(font)
-    k = font["head"].unitsPerEm / old["head"].unitsPerEm
-    for table, fields in (("hhea", "ascent descent lineGap"), ("OS/2", "sTypoAscender sTypoDescender sTypoLineGap usWinAscent usWinDescent")):
-        for field in fields.split():
-            setattr(font[table], field, round(getattr(old[table], field) * k))
-    flag = 1 << 7
-    font["OS/2"].fsSelection = font["OS/2"].fsSelection & ~flag | old["OS/2"].fsSelection & flag
+    hhea, os2 = font["hhea"], font["OS/2"]
+    line, typo, win, use_typo = METRICS[target.stem]
+    hhea.ascent, hhea.descent, hhea.lineGap = *line, 0
+    os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = typo
+    os2.usWinAscent, os2.usWinDescent = win
+    os2.fsSelection = os2.fsSelection & ~(1 << 7) | use_typo << 7
     font.flavor = "woff2"
-    before = target.stat().st_size
     font.save(target)
-    return target.name, len(font.getBestCmap()), before, target.stat().st_size
+    return target.name, len(font.getBestCmap()), target.stat().st_size
+
+
+def package_version():
+    """The font version 4.100 is 4.1.0 on npm."""
+    major, minor = VERSION.split(".")
+    return f"{major}.{minor[0]}.{int(minor[1:])}"
 
 
 def main():
-    folder = Path(sys.argv[1]) / FOLDER
+    shutil.rmtree(PACKAGE, ignore_errors=True)
+    shutil.copytree(ROOT / "tools" / "package", PACKAGE)
+    folder = PACKAGE / "fonts"
+    folder.mkdir()
+    manifest = {
+        "name": NAME,
+        "version": package_version(),
+        "description": "Solbera's D&D 5e fonts as web fonts for Homebrewery, with accented letters",
+        "keywords": ["dnd", "fonts", "homebrewery", "webfont", "woff2"],
+        "homepage": "https://dnd-gent.github.io/solbera-dnd-fonts/",
+        "repository": {"type": "git", "url": "git+https://github.com/dnd-gent/solbera-dnd-fonts.git"},
+        "license": "CC-BY-SA-4.0",
+        "files": ["fonts"],
+    }
+    (PACKAGE / "package.json").write_text(json.dumps(manifest, indent=2) + "\n")
     with ProcessPoolExecutor() as pool:
         jobs = [pool.submit(export, ROOT / f"{ours}.otf", folder / f"{theirs}.woff2") for theirs, ours in FILES.items()]
         for job in jobs:
-            name, size, before, after = job.result()
-            print(f"{name}: {size} characters, {before / 1024:.0f} -> {after / 1024:.0f} KB")
+            name, count, size = job.result()
+            print(f"{name}: {count} characters, {size / 1024:.0f} KB")
+    print(f"{NAME} {manifest['version']} in {PACKAGE}")
 
 
 if __name__ == "__main__":
