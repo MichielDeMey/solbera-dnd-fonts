@@ -27,8 +27,8 @@ FACE = """@font-face {{
 
 
 def style(path):
-    """regular, bold, italic or bold-italic."""
-    return "-".join(word.lower() for word in ("Bold", "Italic") if word in path.stem) or "regular"
+    """regular, bold, italic, bold-italic or semibold-italic."""
+    return "-".join(word.lower() for word in ("Semibold", "Bold", "Italic") if word in path.stem) or "regular"
 
 
 def webfont(source, target):
@@ -49,7 +49,7 @@ def webfonts(root, out):
                 label = style(path)
                 url = f"fonts/{family.lower().replace(' ', '-')}-{label}.woff2"
                 jobs.append(pool.submit(webfont, path, out / url))
-                faces.append(FACE.format(family=family, url=url, weight=700 if "bold" in label else 400, style="italic" if "italic" in label else "normal"))
+                faces.append(FACE.format(family=family, url=url, weight=600 if "semibold" in label else 700 if "bold" in label else 400, style="italic" if "italic" in label else "normal"))
         for job in jobs:
             job.result()
     (out / "fonts.css").write_text("\n".join(faces), "utf-8")

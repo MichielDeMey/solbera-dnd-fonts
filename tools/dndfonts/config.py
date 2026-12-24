@@ -1,6 +1,7 @@
 """Per-font settings. Everything not listed here is measured from the outlines."""
 
 from dataclasses import dataclass, field
+from math import radians, tan
 from unicodedata import decomposition
 
 from . import redrawn
@@ -38,6 +39,8 @@ class FontConfig:
     fit: str = ""
     # accents that stand too far to the right: how far to move each to the left, as a part of the capital height
     accent_left: dict = field(default_factory=dict)
+    # pairs the original kerns wrongly, and their right kerning: {first: {seconds: units}}
+    kerning: dict = field(default_factory=dict)
     # a font whose upright full-height figures replace the old-style ones
     figures: str = ""
     # an upright font of the same design, and the signs to take from it
@@ -50,6 +53,18 @@ class FontConfig:
     # an extra width: the finished `source` font stretched by this much, and its family name
     stretch: float = 1
     family: str = ""
+    # an italic nobody drew: the finished upright `source` font slanted by this many degrees
+    oblique: float = 0
+
+    @property
+    def kerned(self):
+        """`kerning` by pair: {(first, second): units}."""
+        return {(first, second): value for first, pairs in self.kerning.items() for seconds, value in pairs.items() for second in seconds}
+
+    @property
+    def lean(self):
+        """`oblique` as a tangent."""
+        return tan(radians(self.oblique))
 
     @property
     def upstream(self):
@@ -76,14 +91,25 @@ SCALY = "¨€"
 # their acutes are off by twice as much as their graves; the Bold ones are the measure
 CAPS_ACUTE = {"accent_left": {"É": 0.045, "é": 0.03}}
 CAPS_BOLD = {"rebuild": CAPS_SIGNS + ACCENTED, "donors": "".join(c for c in ACCENTED if c not in "Åå"), "raised": 0.038}
+# FA and Wa Wd Wq were pushed apart by what they should be pulled together (FÁ was right),
+# and the kerning of P, was given to P;
+BOOK_BOLD = {
+    "style": "serif",
+    "accent_left": {"Ú": 0.06, "Ý": 0.065, "ý": 0.05},
+    "kerning": {"F": {"A": -105}, "W": {"aàáâãäåæ": -83, "dq": -73}, "P": {",": -200, ";": 0}},
+}
+# The original has this value, but a zero before it hides it. The other quotes do have it.
+ITALIC_KERNING = {"‘": {"AÀÁÂÃÄÅ": -100}}
 
 FONTS = (
     FontConfig("Bookinsanity/Bookinsanity.otf", "mixed", style="serif"),
     FontConfig("Bookinsanity/Bookinsanity Italic.otf", "mixed", slant=0.248, style="serif"),
-    FontConfig("Bookinsanity/Bookinsanity Bold.otf", "mixed", style="serif", accent_left={"Ú": 0.06, "Ý": 0.065, "ý": 0.05}),
-    FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", slant=0.248, style="serif", accent_left={"Ý": 0.035, "ý": 0.025}),
+    FontConfig("Bookinsanity/Bookinsanity Bold.otf", "mixed", **BOOK_BOLD),
+    # The Bold Italic that was drawn is a Semibold, and says so in its names. Homebrewery slants the Bold instead.
+    FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", source="Bookinsanity/Bookinsanity Bold.otf", oblique=12, **BOOK_BOLD),
+    FontConfig("Bookinsanity/Bookinsanity Semibold Italic.otf", "mixed", source="Bookinsanity/Bookinsanity Bold Italic.otf", slant=0.248, style="serif", accent_left={"Ý": 0.035, "ý": 0.025}),
     FontConfig("Scaly Sans/Scaly Sans.otf", "mixed", rebuild=SCALY, figures=FIGURES, accent_left={"É": 0.04}),
-    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES, accent_left={"É": 0.03}),
+    FontConfig("Scaly Sans/Scaly Sans Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES, accent_left={"É": 0.03}, kerning=ITALIC_KERNING),
     FontConfig("Scaly Sans/Scaly Sans Bold.otf", "mixed", rebuild="¨", figures=FIGURES_BOLD),
     FontConfig("Scaly Sans/Scaly Sans Bold Italic.otf", "mixed", slant=0.156, rebuild=SCALY, figures=FIGURES_BOLD, accent_left={"Ý": 0.045}),
     FontConfig("Scaly Sans Caps/Scaly Sans Caps.otf", "smallcaps", rebuild=CAPS_SIGNS, cedilla="Scaly Sans/Scaly Sans.otf", **SISTER, **CAPS_ACUTE),

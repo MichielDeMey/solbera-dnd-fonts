@@ -11,9 +11,11 @@
    A Bold drawn from the regular has the same heights and the same number of parts and
    counters, more weight, and advance widths that are all wider by the same amount.
    Its marks keep clear of the letter and of each other.
+   A slanted Bold has the outlines of the upright one, slanted, and the same advance widths.
    Where Homebrewery's sizes and spacing are taken over, the outline is the original's,
    scaled and moved to where theirs is, with their advance width.
-3. Kerning: upstream pairs are unchanged and accented letters kern like plain ones.
+3. Kerning: upstream pairs are unchanged, unless the config lists them as wrong, and accented
+   letters kern like plain ones.
    Where Homebrewery's spacing is taken over, no two letters, figures or signs touch:
    they did not upstream, and they do in Homebrewery's own files.
 4. Outlines: no new letter, figure or sign is missing or empty, all marks have zero
@@ -275,9 +277,14 @@ def check(config):
         if new_glyphs[new_map[code]].width != widen(old_glyphs[name].width):
             problems.append(f"width changed U+{code:04X}")
         elif chr(code) in config.accent_left:
+            straight = affine(glyph_path(new_glyphs, new_map[code]), c=-config.lean)
             left = config.accent_left[chr(code)] * glyph_path(old_glyphs, old_map[ord("H")]).bounds[3]
-            if not only_accent_moved(glyph_path(new_glyphs, new_map[code]), glyph_path(old_glyphs, name), left):
+            if not only_accent_moved(straight, glyph_path(old_glyphs, name), left):
                 problems.append(f"more than the accent changed U+{code:04X}")
+        elif config.oblique:
+            slanted, upright = glyph_path(new_glyphs, new_map[code]), glyph_path(old_glyphs, name)
+            if len(list(upright.segments)) and not same_shape(slanted, affine(upright, c=config.lean), 2):
+                problems.append(f"not slanted right U+{code:04X}")
         elif not config.bold and not same_outline(outline(new_glyphs, new_map[code]), outline(old_glyphs, name)):
             problems.append(f"outline changed U+{code:04X}")
 
@@ -304,6 +311,15 @@ def check(config):
                 problems.append(f"no room for {pair[1]} in {pair}")
         elif not config.fit and kern(font, pair) != kern(before, pair):
             problems.append(f"kerning changed {pair}")
+    if not config.fit:
+        # every pair of the characters most text is made of
+        pairs = {pair: None for pair in product([*map(chr, range(0x21, 0x7F)), *"‘’“”…–—"], repeat=2)} | config.kerned
+        for (one, two), right in pairs.items():
+            if not {ord(one), ord(two)} <= set(old_map) or {one, two} & changed:
+                continue
+            right = kern(before, one + two) if right is None else right
+            if kern(font, one + two) != right:
+                problems.append(f"{one}{two} kerned {kern(font, one + two)} instead of {right}")
     if config.fit and config.kind != "dropcaps":
         chars, em = [*C.LETTERS[:52], *C.FIGURES, *C.ASCII_SYMBOLS, *C.PUNCTUATION], built["head"].unitsPerEm * config.stretch
         assert set(C.LETTERS[:52]) == set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
@@ -314,7 +330,7 @@ def check(config):
                 problems.append(f"{one}{two} are too close: {space + extra:.0f}")
             if extra < 0 or extra and space > spacing.ROOM * em:
                 problems.append(f"{one}{two} kerned {extra} without need")
-    for plain, accented in (("TT", "ŢŤ"), ("Yy", "Ŷỳ"), ("AV", "ĂV"), ("To", "Tō"), ("Yo", "Yǒ"), ("LT", "ĻŢ"), ("We", "Wę")):
+    for plain, accented in (("TT", "ŢŤ"), ("Yy", "Ŷỳ"), ("AV", "ĂV"), ("To", "Tō"), ("Yo", "Yǒ"), ("LT", "ĻŢ"), ("We", "Wę"), ("FA", "FĂ"), ("Wa", "Ŵă"), ("‘A", "‘Ą")):
         a, b = kern(font, plain), kern(font, accented)
         if a != b and not (set(accented) & changed and not config.fit):
             problems.append(f"{accented} kerned {b}, {plain} kerned {a}")

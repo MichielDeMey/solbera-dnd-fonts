@@ -10,7 +10,7 @@ from fontTools.ttLib.tables._c_m_a_p import cmap_format_4
 from .geometry import affine, combine, contours, glyph_path
 from .hint import hint_cff, hint_truetype
 
-VERSION = "4.302"
+VERSION = "4.303"
 CREDIT = "Extended Latin: all Latin-script languages, by Michiel De Mey (glyphs added to the original fonts by Solbera, Ryrok, Ners and lucastucious)."
 
 
@@ -80,12 +80,12 @@ class Writer:
         self.added.append(name)
         return name
 
-    def stretch(self, factor):
-        """Widen every glyph, the original ones too. Marks stay on their letters (see the builder)."""
+    def reshape(self, stretch, lean):
+        """Widen or slant every glyph, the original ones too. Marks stay on their letters (see the builder)."""
         glyphs, metrics = self.font.getGlyphSet(), self.font["hmtx"].metrics
         for name in list(self.order if not self.cff else self.top.charset):
             path = glyph_path(self.strings, name) if self.cff else glyph_path(glyphs, name)
-            self.add(name, affine(path, a=factor), self.widths[name][0] * factor)
+            self.add(name, affine(path, a=stretch, c=lean), self.widths[name][0] * stretch)
 
     def rename(self, family):
         """Make it a family of its own."""
@@ -96,6 +96,22 @@ class Writer:
                 names.setName(text, record.nameID, record.platformID, record.platEncID, record.langID)
         self.font["CFF "].cff.fontNames = [postscript]
         self.top.FullName, self.top.FamilyName = family, family
+
+    def make_italic(self, degrees):
+        """Name a slanted Bold the Bold Italic of its family."""
+        font, names = self.font, self.font["name"]
+        family = names.getDebugName(16) or names.getDebugName(1)
+        postscript = family.replace(" ", "") + "BoldItalic"
+        for record in list(names.names):
+            text = {1: family, 2: "Bold Italic", 3: f"{VERSION};{postscript}", 4: f"{family} Bold Italic", 6: postscript, 16: family, 17: "Bold Italic"}.get(record.nameID)
+            if text:
+                names.setName(text, record.nameID, record.platformID, record.platEncID, record.langID)
+        font["CFF "].cff.fontNames = [postscript]
+        self.top.FullName, self.top.FamilyName, self.top.Weight = f"{family} Bold Italic", family, "Bold"
+        self.top.ItalicAngle = font["post"].italicAngle = -degrees
+        font["hhea"].caretSlopeRise, font["hhea"].caretSlopeRun = 1000, round(1000 * self.source.config.lean)
+        font["head"].macStyle |= 1 << 1
+        font["OS/2"].fsSelection |= 1
 
     def finish_glyphs(self):
         font = self.font

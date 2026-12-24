@@ -3,7 +3,7 @@
 from . import charset as C, marks as M
 from .bold import name_bold
 from .compose import Composer, Glyph
-from .features import extend_kerning, feature_source, install, mark_class
+from .features import correct_kerning, extend_kerning, feature_source, install, mark_class
 from .geometry import Path, move, skew
 from .source import Source
 from .spacing import room_kerning
@@ -19,7 +19,7 @@ def build_font(sources, config, target):
     writer = Writer(source)
     slant = config.slant
     lean = lambda path: skew(path, slant) if slant else path
-    lean_point = lambda p: ((p[0] + p[1] * slant) * config.stretch, p[1])
+    lean_point = lambda p: ((p[0] + p[1] * slant) * config.stretch + p[1] * config.lean, p[1])
 
     def anchors(glyph):
         """Where marks attach, a tie over two letters included."""
@@ -139,8 +139,8 @@ def build_font(sources, config, target):
 
     before = sorted({names[c] for c in names} | set(bases) | {source.cmap[32]}) if reach else []
 
-    if config.stretch != 1:
-        writer.stretch(config.stretch)
+    if config.stretch != 1 or config.oblique:
+        writer.reshape(config.stretch, config.lean)
     writer.finish_glyphs()
     font = writer.font
 
@@ -154,11 +154,15 @@ def build_font(sources, config, target):
             families[base].add(name)
         room = room_kerning(font.getGlyphSet(), families, font["head"].unitsPerEm, config.stretch)
     install(font, feature_source(marks, bases, dotless, romanian, dotted_i, marshallese, catalan, oldstyle, reach, before, room))
+    if config.kerning:
+        correct_kerning(font, {tuple(source.cmap[ord(c)] for c in pair): units for pair, units in config.kerned.items()})
     extend_kerning(font, inherits)
     if config.bold:
         name_bold(font)
     if config.family:
         writer.rename(config.family)
+    if config.oblique:
+        writer.make_italic(config.oblique)
     writer.finish_metrics()
     writer.finish_names()
     writer.save(target)

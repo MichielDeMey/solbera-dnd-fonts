@@ -3,7 +3,9 @@
 import copy
 
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.otlLib.builder import buildPairPosGlyphsSubtable
 from fontTools.ttLib.tables import otTables
+from fontTools.ttLib.tables.otBase import ValueRecord
 
 from .compose import BELOW, OVERLAY
 
@@ -140,6 +142,18 @@ def _merge(new, old):
             if system:
                 system.FeatureIndex = [0, *(i + 1 for i in system.FeatureIndex)]
                 system.FeatureCount = len(system.FeatureIndex)
+
+
+def correct_kerning(font, pairs):
+    """Put `pairs`, {(first, second): units}, before the kerning the font came with, so that they win."""
+    lookup = next(l for l in font["GPOS"].table.LookupList.Lookup if l.LookupType == 2)
+    values = {}
+    for pair, units in pairs.items():
+        record = ValueRecord()
+        record.XAdvance = units
+        values[pair] = record, None
+    lookup.SubTable.insert(0, buildPairPosGlyphsSubtable(values, font.getReverseGlyphMap(), valueFormat1=4, valueFormat2=0))
+    lookup.SubTableCount = len(lookup.SubTable)
 
 
 def extend_kerning(font, inherits):

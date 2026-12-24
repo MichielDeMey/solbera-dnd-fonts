@@ -6,11 +6,11 @@
 
 ## Download
 
-**[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (25 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
+**[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (26 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
 
 Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
 
-**For websites**, download [the same 25 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet. Both are also in the npm package, next to the `.otf` files:
+**For websites**, download [the same 26 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet. Both are also in the npm package, next to the `.otf` files:
 
 ```bash
 npm install dnd-gent-fonts
@@ -25,7 +25,7 @@ This fork extends all 23 original fonts from 56-190 characters to about 1,090, s
 Before and after for each family. Dashed boxes are characters the original font did not have.
 
 <details>
-<summary><b>Bookinsanity</b>: New characters and hinting</summary>
+<summary><b>Bookinsanity</b>: New Bold Italic, new characters and hinting</summary>
 
 ![Bookinsanity before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/bookinsanity.png)
 
@@ -92,6 +92,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Figures and `% & ( ) * ;` for the two drop-cap fonts, which had none. These, and letters with no relative in the original alphabet (`Ə Ɛ Ʒ Ʃ Ɣ ẞ Þ Ŋ` and more), are drawn with the ornament of the original capitals.
 - Accented letters kern like the plain letter, in the fonts that have kerning.
 - A Bold for Mr Eaves, which had none. It is drawn from the regular by a script that gives each stroke its own weight (stems gain half, hairlines a third, heights stay), with the curves that still looked wrong redrawn by hand.
+- A Bold Italic for Bookinsanity, as heavy as its Bold: the Bold slanted by 12 degrees, as Homebrewery does. The original one is lighter. It is still here, as Bookinsanity Semibold Italic, the name it already had in font menus.
 - Nodesto Caps Wide: the regular Nodesto stretched to 1.6 times its width, as Homebrewery does.
 - Hinting for old and new characters, for sharper small text. None of the original fonts had any. In FreeType (Linux, Android), edges at 11-26 px measure up to about 20% sharper on average, depending on the font. Some fonts gain nothing, and Solbera Imitation loses about 2%. Not tried on Windows; macOS ignores hinting.
 
@@ -103,7 +104,9 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Scaly Sans: `¨` was a full stop. In the Regular, Italic and Bold Italic, `€` was as low as a small letter; it now matches the figures.
 - Scaly Sans Caps: the line height was zero on macOS, `∞` was a multiplication sign, `∕` was half as high as it should be, and the two strokes of `˝` touched.
 - Scaly Sans Caps Bold and Bold Italic: the accents touched the letters, and the ring of `Å å` was filled in. They now have the same room as in the regular.
-- The acute stood too far to the right in some letters, and is moved to the left: `É` in Scaly Sans and its Italic, `É é` in Scaly Sans Caps and its Italic, `Ý` in Scaly Sans Bold Italic, `Ú Ý ý` in Bookinsanity Bold, and `Ý ý` in Bookinsanity Bold Italic.
+- The acute stood too far to the right in some letters, and is moved to the left: `É` in Scaly Sans and its Italic, `É é` in Scaly Sans Caps and its Italic, `Ý` in Scaly Sans Bold Italic, `Ú Ý ý` in Bookinsanity Bold, and `Ý ý` in Bookinsanity Semibold Italic.
+- Bookinsanity Bold: `FA`, `Wa`, `Wd` and `Wq` were pushed apart instead of together, and the kerning meant for `P,` was on `P;`.
+- Scaly Sans Italic: `‘A` was not kerned, unlike `’A` and `“A`.
 - The cedilla in `Ş Ţ` and the like is the one of the font’s own `ç`, where it has one.
 - Nodesto: `˜` stands at the height of an accent instead of in the middle of the line.
 
@@ -117,11 +120,9 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Scaly Sans: figures have full height and equal widths, so columns of numbers line up. The old-style figures are still there as the OpenType feature `onum`. The italic figures have the slant of the letters.
 - All small-cap fonts: `¡ ¿` stand on the line, like the capitals beside them.
 
-Left out: their Bookinsanity Bold Italic, which is the Bold slanted by computer, while the one here was drawn as an italic.
-
 **Unchanged**
 
-File names, family names, and the shape and width of every character not listed above. Line spacing on Windows and macOS keeps its values; software that reads the OS/2 typographic metrics (some Linux and Android apps) may now use the Windows line height.
+File names (except that of Bookinsanity Semibold Italic, which was called Bold Italic), family names, and the shape and width of every character not listed above. Line spacing on Windows and macOS keeps its values; software that reads the OS/2 typographic metrics (some Linux and Android apps) may now use the Windows line height.
 
 **Limits**
 
