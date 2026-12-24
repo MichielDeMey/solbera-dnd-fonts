@@ -30,6 +30,8 @@ class FontConfig:
     # a weight nobody drew: draw it from `source` first (OpenType outlines only)
     source: str = ""
     bold: Weight | None = None
+    # or the heavier font of the family: draw the Semibold halfway between `source` and that one
+    blend: str = ""
     # letters that are rebuilt, but whose accents are the ones to rebuild with
     donors: str = ""
     # white to add between a letter and the accents above it, in ems: for a Bold whose
@@ -105,6 +107,9 @@ FONTS = (
     FontConfig("Bookinsanity/Bookinsanity.otf", "mixed", style="serif"),
     FontConfig("Bookinsanity/Bookinsanity Italic.otf", "mixed", slant=0.248, style="serif"),
     FontConfig("Bookinsanity/Bookinsanity Bold.otf", "mixed", **BOOK_BOLD),
+    # Its italic is exactly halfway between the Italic and a Bold Italic, so this is halfway too.
+    # The Bold has no ‛, so there is nothing to go halfway to.
+    FontConfig("Bookinsanity/Bookinsanity Semibold.otf", "mixed", source="Bookinsanity/Bookinsanity.otf", blend="Bookinsanity/Bookinsanity Bold.otf", style="serif", rebuild="‛", accent_left={"Ú": 0.03, "Ý": 0.0325, "ý": 0.025}),
     # The Bold Italic that was drawn is a Semibold, and says so in its names. Homebrewery slants the Bold instead.
     FontConfig("Bookinsanity/Bookinsanity Bold Italic.otf", "mixed", source="Bookinsanity/Bookinsanity Bold.otf", oblique=12, **BOOK_BOLD),
     FontConfig("Bookinsanity/Bookinsanity Semibold Italic.otf", "mixed", source="Bookinsanity/Bookinsanity Bold Italic.otf", slant=0.248, style="serif", accent_left={"Ý": 0.035, "ý": 0.025}),

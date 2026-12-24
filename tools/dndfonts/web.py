@@ -27,7 +27,7 @@ FACE = """@font-face {{
 
 
 def style(path):
-    """regular, bold, italic, bold-italic or semibold-italic."""
+    """regular, bold, italic, bold-italic, semibold or semibold-italic."""
     return "-".join(word.lower() for word in ("Semibold", "Bold", "Italic") if word in path.stem) or "regular"
 
 

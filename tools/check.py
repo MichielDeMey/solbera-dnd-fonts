@@ -12,12 +12,15 @@
    counters, more weight, and advance widths that are all wider by the same amount.
    Its marks keep clear of the letter and of each other.
    A slanted Bold has the outlines of the upright one, slanted, and the same advance widths.
+   The no-break space is as wide as the space, which it was not in many of the originals.
+   A Semibold is halfway between its two sources in width, extent and ink, with as many parts.
    Where Homebrewery's sizes and spacing are taken over, the outline is the original's,
    scaled and moved to where theirs is, with their advance width.
 3. Kerning: upstream pairs are unchanged, unless the config lists them as wrong, and accented
    letters kern like plain ones.
    Where Homebrewery's spacing is taken over, no two letters, figures or signs touch:
    they did not upstream, and they do in Homebrewery's own files.
+   Those of a Semibold are halfway between those of its two sources.
 4. Outlines: no new letter, figure or sign is missing or empty, all marks have zero
    width, accents stand clear of their letter, and characters that are easily drawn
    alike by mistake differ.
@@ -30,6 +33,7 @@ import math
 import sys
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
+from io import BytesIO
 from itertools import combinations, product
 from pathlib import Path
 
@@ -46,7 +50,7 @@ from dndfonts import charset as C, spacing  # noqa: E402
 from dndfonts.bold import at, curves  # noqa: E402
 from dndfonts.config import FONTS  # noqa: E402
 from dndfonts.geometry import affine, contours, glyph_path, move, spans, union  # noqa: E402
-from dndfonts.source import Source  # noqa: E402
+from dndfonts.source import Source, heavier_font  # noqa: E402
 
 # Listed in the database but not letters of the language: circled letters, a
 # Kayah Li sign, the kip symbol and a footnote asterisk.
@@ -141,6 +145,31 @@ def badly_drawn(bold, regular, names):
         moved = not sign and max(abs(a[1] - b[1]), abs(a[3] - b[3])) > 2
         if moved or len(list(thin.contours)) != len(list(thick.contours)) or not 1.1 < thick.area / thin.area < 2.1:
             out.append(name)
+    return out
+
+
+def badly_blended(built, light, heavy, config):
+    """Characters that are not halfway between those of two fonts, and why."""
+    fonts = [(font.getGlyphSet(), font.getBestCmap()) for font in (light, built, heavy)]
+    out = []
+    for code in light.getBestCmap():
+        if chr(code) in config.rebuild:
+            continue
+        thin, new, thick = (union(glyph_path(glyphs, cmap[code])) for glyphs, cmap in fonts)
+        widths = [glyphs[cmap[0x20 if code == 0xA0 else code]].width for glyphs, cmap in fonts]
+        if abs(widths[1] - (widths[0] + widths[2]) / 2) > 0.5:
+            out.append((chr(code), "width"))
+        if not len(list(thin.segments)):
+            continue
+        # a moved accent changes where the letter ends on the right or left
+        sides = (1, 3) if chr(code) in config.accent_left else range(4)
+        if any(abs(new.bounds[i] - (thin.bounds[i] + thick.bounds[i]) / 2) > 5 for i in sides):
+            out.append((chr(code), "extent"))
+        if not len(list(thin.contours)) == len(list(new.contours)) == len(list(thick.contours)):
+            out.append((chr(code), "parts"))
+        # what grows both ways has a little less ink halfway than the mean of the two
+        if not 0.94 < 2 * new.area / (thin.area + thick.area) < 1.02:
+            out.append((chr(code), "ink"))
     return out
 
 
@@ -269,10 +298,17 @@ def check(config):
     problems += [f"lost U+{code:04X}" for code in old_map if code not in new_map]
     wider = config.bold.wider if config.bold else 0
     widen = lambda width: width + wider if width else 0
+    heavy = heavier_font(ROOT / "sources", config) if config.blend else None
+    if new_glyphs[new_map[0xA0]].width != new_glyphs[new_map[0x20]].width:
+        problems.append("the no-break space is not as wide as the space")
+    if heavy:
+        problems += [f"{what} of {char} is not halfway" for char, what in badly_blended(built, old, heavy, config)]
     for code, name in old_map.items():
-        if chr(code) in changed:
+        if chr(code) in changed or heavy:
             continue
         if code not in new_map:
+            continue
+        if code == 0xA0:
             continue
         if new_glyphs[new_map[code]].width != widen(old_glyphs[name].width):
             problems.append(f"width changed U+{code:04X}")
@@ -303,13 +339,19 @@ def check(config):
     before = hb.Font(hb.Face(hb.Blob.from_file_path(str(ROOT / "sources" / config.upstream))))
     advance = lambda f, text: sum(p.x_advance for p in shape(f, text)[1])
     kern = lambda f, text: advance(f, text) - sum(advance(f, c) for c in text)
+    original = lambda pair: kern(before, pair)
+    if heavy:
+        file = BytesIO()
+        heavy.save(file)
+        after = hb.Font(hb.Face(file.getvalue()))
+        original = lambda pair: round((kern(before, pair) + kern(after, pair)) / 2)
     for pair in ("AV", "To", "Ty", "LT", "Yo", "We", "av", "ro", "Pa"):
         if config.kind == "dropcaps" and config.fit:
             # a letter that reaches out to the left gets that much room after another letter
             lsb = built["hmtx"][new_map[ord(pair[1])]][1]
             if kern(font, pair) != max(0, -lsb):
                 problems.append(f"no room for {pair[1]} in {pair}")
-        elif not config.fit and kern(font, pair) != kern(before, pair):
+        elif not config.fit and kern(font, pair) != original(pair):
             problems.append(f"kerning changed {pair}")
     if not config.fit:
         # every pair of the characters most text is made of
@@ -317,7 +359,7 @@ def check(config):
         for (one, two), right in pairs.items():
             if not {ord(one), ord(two)} <= set(old_map) or {one, two} & changed:
                 continue
-            right = kern(before, one + two) if right is None else right
+            right = original(one + two) if right is None else right
             if kern(font, one + two) != right:
                 problems.append(f"{one}{two} kerned {kern(font, one + two)} instead of {right}")
     if config.fit and config.kind != "dropcaps":

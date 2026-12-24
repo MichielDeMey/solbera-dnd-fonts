@@ -1,6 +1,7 @@
 """Extend one upstream font to the whole character set."""
 
 from . import charset as C, marks as M
+from .blend import name_semibold
 from .bold import name_bold
 from .compose import Composer, Glyph
 from .features import correct_kerning, extend_kerning, feature_source, install, mark_class
@@ -159,6 +160,8 @@ def build_font(sources, config, target):
     extend_kerning(font, inherits)
     if config.bold:
         name_bold(font)
+    if config.blend:
+        name_semibold(font)
     if config.family:
         writer.rename(config.family)
     if config.oblique:

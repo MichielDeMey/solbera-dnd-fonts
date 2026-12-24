@@ -14,6 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
@@ -52,6 +53,13 @@ METRICS = {
     "Nodesto Caps Condensed Bold Italic": (NODESTO, (*NODESTO, 0), (1461, 178), False),
     "Nodesto Caps Wide": (NODESTO, (*NODESTO, 0), (1441, 158), False),
     "Solbera Imitation Tweak": ((1606, -212), (1638, -410, 0), (1606, 212), False),
+}
+# How wide the no-break space is there. It should be as wide as the space, but authors
+# place things with it, so their pages would change.
+NO_BREAK = {
+    "Bookinsanity": 872, "Bookinsanity Bold": 360, "Bookinsanity Italic": 387, "Bookinsanity Bold Italic": 360,
+    "Scaly Sans": 299, "Scaly Sans Bold": 313, "Scaly Sans Italic": 330, "Scaly Sans Bold Italic": 346,
+    "Scaly Sans Caps": 500, "Mr Eaves Small Caps": 345,
 }
 # Latin-1, Latin Extended-A, Romanian, Vietnamese, combining marks, and signs
 UNICODES = [
@@ -96,6 +104,13 @@ def export(source, target):
     subsetter = Subsetter(options)
     subsetter.populate(unicodes=UNICODES)
     subsetter.subset(font)
+    if target.stem in NO_BREAK:
+        name = font.getBestCmap()[0xA0]
+        font["hmtx"].metrics[name] = NO_BREAK[target.stem], 0
+        if "CFF " in font:
+            top = font["CFF "].cff.topDictIndex[0]
+            pen = T2CharStringPen(NO_BREAK[target.stem] - top.Private.nominalWidthX, None)
+            top.CharStrings[name] = pen.getCharString(private=top.Private)
     if "Solbera" in target.stem:
         fit_drop_caps(font)
     hhea, os2 = font["hhea"], font["OS/2"]

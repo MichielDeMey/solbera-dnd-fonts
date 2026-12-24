@@ -6,11 +6,11 @@
 
 ## Download
 
-**[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (26 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
+**[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (27 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
 
 Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
 
-**For websites**, download [the same 26 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet. Both are also in the npm package, next to the `.otf` files:
+**For websites**, download [the same 27 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet. Both are also in the npm package, next to the `.otf` files:
 
 ```bash
 npm install dnd-gent-fonts
@@ -25,7 +25,7 @@ This fork extends all 23 original fonts from 56-190 characters to about 1,090, s
 Before and after for each family. Dashed boxes are characters the original font did not have.
 
 <details>
-<summary><b>Bookinsanity</b>: New Bold Italic, new characters and hinting</summary>
+<summary><b>Bookinsanity</b>: New Semibold and Bold Italic, new characters and hinting</summary>
 
 ![Bookinsanity before and after](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/previews/bookinsanity.png)
 
@@ -93,6 +93,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Accented letters kern like the plain letter, in the fonts that have kerning.
 - A Bold for Mr Eaves, which had none. It is drawn from the regular by a script that gives each stroke its own weight (stems gain half, hairlines a third, heights stay), with the curves that still looked wrong redrawn by hand.
 - A Bold Italic for Bookinsanity, as heavy as its Bold: the Bold slanted by 12 degrees, as Homebrewery does. The original one is lighter. It is still here, as Bookinsanity Semibold Italic, the name it already had in font menus.
+- A Semibold for Bookinsanity, to go with that Semibold Italic. Every outline, width and kerning pair is halfway between the Regular and the Bold, as the original Semibold Italic is between the Italic and a slanted Bold. Word and similar programs list it as a family of its own, "Bookinsanity Remake Semibold".
 - Nodesto Caps Wide: the regular Nodesto stretched to 1.6 times its width, as Homebrewery does.
 - Hinting for old and new characters, for sharper small text. None of the original fonts had any. In FreeType (Linux, Android), edges at 11-26 px measure up to about 20% sharper on average, depending on the font. Some fonts gain nothing, and Solbera Imitation loses about 2%. Not tried on Windows; macOS ignores hinting.
 
@@ -106,6 +107,7 @@ Before and after for each family. Dashed boxes are characters the original font 
 - Scaly Sans Caps Bold and Bold Italic: the accents touched the letters, and the ring of `Å å` was filled in. They now have the same room as in the regular.
 - The acute stood too far to the right in some letters, and is moved to the left: `É` in Scaly Sans and its Italic, `É é` in Scaly Sans Caps and its Italic, `Ý` in Scaly Sans Bold Italic, `Ú Ý ý` in Bookinsanity Bold, and `Ý ý` in Bookinsanity Semibold Italic.
 - Bookinsanity Bold: `FA`, `Wa`, `Wd` and `Wq` were pushed apart instead of together, and the kerning meant for `P,` was on `P;`.
+- Bookinsanity, Scaly Sans, Scaly Sans Caps and Mr Eaves: the no-break space was wider than the normal one, 3.5 times in Bookinsanity Regular and up to twice in the others. They are now equally wide.
 - Scaly Sans Italic: `‘A` was not kerned, unlike `’A` and `“A`.
 - The cedilla in `Ş Ţ` and the like is the one of the font’s own `ç`, where it has one.
 - Nodesto: `˜` stands at the height of an accent instead of in the middle of the line.

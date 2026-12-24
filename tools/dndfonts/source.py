@@ -5,12 +5,26 @@ from unicodedata import normalize
 
 from fontTools.ttLib import TTFont
 
+from .blend import draw_blend
 from .bold import draw_bold
 from .case import Case
 from .config import FONTS
+from .features import correct_kerning
 from .geometry import affine, combine, contours, glyph_path, heavier, move, skew
 from .marks import build_marks
 from .refit import Fit
+
+
+NO_BREAK = "\u00a0"
+
+
+def heavier_font(root, config):
+    """The font to blend with, its kerning put right."""
+    font = TTFont(root / config.blend)
+    cmap = font.getBestCmap()
+    kerned = next(f for f in FONTS if f.path == config.blend).kerned
+    correct_kerning(font, {tuple(cmap[ord(c)] for c in pair): units for pair, units in kerned.items()})
+    return font
 
 
 class Source:
@@ -19,6 +33,8 @@ class Source:
         self.font = TTFont(root / config.upstream, recalcTimestamp=False)
         if config.bold:
             draw_bold(self.font, config.bold)
+        if config.blend:
+            draw_blend(self.font, heavier_font(root, config))
         self.glyphs = self.font.getGlyphSet()
         self.cmap = dict(self.font.getBestCmap())
         for char, other in config.remap.items():
@@ -43,7 +59,11 @@ class Source:
     @property
     def changed(self):
         """Upstream characters that keep their glyph, but resized or moved."""
-        return [c for c in map(chr, self.cmap) if c in self.good and (c in self.fit or c in self.config.accent_left)]
+        return [c for c in map(chr, self.cmap) if c in self.good and (c in self.fit or c in self.config.accent_left or c == NO_BREAK and not self._even_spaces)]
+
+    @property
+    def _even_spaces(self):
+        return self.cmap[ord(NO_BREAK)] == self.cmap[ord(" ")]
 
     def has(self, char):
         return char in self.good
@@ -71,6 +91,8 @@ class Source:
         return combine(*(move(c, -self.config.accent_left[char] * height) if up else c for c, up in parts))
 
     def advance(self, char):
+        if char == NO_BREAK:
+            char = " "  # many of the originals have one that is wider, up to 3.5 times
         if char in self.figures:
             return self.figures[char][1]
         if char in self.fit:
