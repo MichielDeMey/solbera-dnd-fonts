@@ -275,6 +275,8 @@ section > h2, .opening h2 { white-space: nowrap }
 
 #try { padding: 48px 6cqw 0 }
 
+/* A textarea, because browsers cut the text in an input off at the height the font declares,
+   and the tails of Dungeon Drop Case hang below that. app.js keeps it to one line. */
 #words {
   display: block;
   width: 100%;
@@ -283,10 +285,17 @@ section > h2, .opening h2 { white-space: nowrap }
   padding: 0 max(16px, 2.4cqw);
   border: 2px solid #141416;
   border-radius: 0;
+  overflow: auto hidden;
+  resize: none;
+  scrollbar-width: none;
+  white-space: pre;
   background: #fff;
   color: #141416;
-  font: 400 max(26px, 8.3cqw)/1.2 "Nodesto Caps Condensed", serif;
+  font: 400 max(26px, 8.3cqw) "Nodesto Caps Condensed", serif;
+  line-height: calc(max(88px, 14cqw) - 4px);
 }
+
+#words::-webkit-scrollbar { display: none }
 
 #fonts { display: flex; flex-wrap: wrap; gap: 8px }
 
