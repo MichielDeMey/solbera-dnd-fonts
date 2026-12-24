@@ -575,13 +575,6 @@ def hook_over(q, x, y, reach=0.33, rise=0.24, weight=1.0, start=1.0):
     q.drop(x + 0.89 * reach, top - 0.155, 0.1)
 
 
-def hook_off(q, x, y):
-    """Out of the pointed end of C or G: a small valley, then up and over."""
-    q.brush(f"M {x - 0.11} {y + 0.04} C {x - 0.04} {y - 0.05} {x + 0.05} {y - 0.03} {x + 0.07} {y + 0.1} C {x + 0.09} {y + 0.22} {x + 0.13} {y + 0.28} {x + 0.2} {y + 0.28} "
-            f"C {x + 0.29} {y + 0.28} {x + 0.32} {y + 0.21} {x + 0.29} {y + 0.14}", (0.2, 0.75, 0.9, 0.8, 0.5), nib=q.pen(1, 0.45))
-    q.drop(x + 0.275, y + 0.15, 0.09)
-
-
 def hook_left(q, x, y):
     """From a point on the shoulder of the letter to the left and down into a drop."""
     q.brush(f"M {x + 0.24} {y - 0.045} C {x + 0.12} {y + 0.01} {x + 0.02} {y + 0.02} {x - 0.08} {y + 0.02} C {x - 0.21} {y + 0.02} {x - 0.27} {y - 0.07} {x - 0.2} {y - 0.18}",
@@ -606,12 +599,6 @@ def cross(q, x):
 def close(q, x):
     """The Welsh Y: the curl of its tail runs on into the stem."""
     q.brush(f"M {x - 0.29} 0.27 C {x - 0.25} 0.37 {x - 0.16} 0.43 {x} 0.37", (0.6, 0.55, 0.3), nib=q.pen(1, 0.6))
-
-
-def spur(q, x, y=0.05):
-    """The drop below the foot of Ⱨ: a leaf that ends in a point."""
-    q.shape(f"M {x - 0.045} {y} C {x - 0.025} {y - 0.08} {x - 0.04} {y - 0.17} {x + 0.03} {y - 0.27} C {x + 0.03} {y - 0.18} {x + 0.07} {y - 0.1} {x + 0.045} {y} "
-            f"C {x + 0.02} {y + 0.02} {x - 0.02} {y + 0.02} {x - 0.045} {y}")
 
 
 # --- signs -------------------------------------------------------------------

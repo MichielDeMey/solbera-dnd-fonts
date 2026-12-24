@@ -321,6 +321,11 @@ class Composer:
                 piece, width = self.symbols.catalan_dot()
             if part == "ʾ":
                 advance -= width * 0.4
+            if path is not None and self.source.config.style == "ornate" and glyph and glyph.case.kind != "lc":
+                # the curls at their feet keep clear of each other
+                rows = [(spans(path, y), spans(piece, y)) for y in range(int(piece.bounds[1]) + 1, int(piece.bounds[3]), 10)]
+                gap = min(b[0][0] + advance - a[-1][1] for a, b in rows if a and b)
+                advance += max(0, 0.05 * glyph.case.H - gap)
             placed = move(piece, advance)
             path = combine(path, placed) if path is not None else placed
             advance += width

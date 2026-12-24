@@ -5,13 +5,16 @@ and small capitals, `LOWER` true lowercase. Shapes are derived from the face's o
 letters wherever a donor exists; the rest is drawn with the face's stem weights.
 """
 
+import math
+
 from . import ornate
 from .geometry import (
-    Nib, affine, clip, combine, contours, ellipse, fit, ink_band, intersect, mirror, move, outline, parse, polygon,
+    Nib, affine, center, clip, combine, contours, ellipse, fit, ink_band, intersect, mirror, move, outline, parse, polygon,
     rect, scale, spans, stroke, subtract, turn, union,
 )
 
 CAPS, LOWER = {}, {}
+ORNATE_REDONE = {}  # capitals that the drop-cap faces need a recipe of their own for
 
 
 def ornate_added(k, form):
@@ -20,15 +23,12 @@ def ornate_added(k, form):
     at = lambda letter, y, side=0: sum(k.stem(k.g(letter), y, side)) / 2 / u
     weight = lambda letter, y, side=0: (lambda s: (s[1] - s[0]) / k.S)(k.stem(k.g(letter), y, side))
     span = lambda letter, part: (k.g(letter).bounds[0] + part * (k.g(letter).bounds[2] - k.g(letter).bounds[0])) / u
-    end = lambda letter, y: spans(k.g(letter), k.y(y))[-1][1] / u
     # underside of the lowest black stroke at x
     under = lambda letter, x: (next(a for a, b in spans(k.g(letter), x * u, 0) if b - a > 0.02 * u) - k.b) / u
     letter, recipe = {
         "Ƴ": ("Y", lambda q: ornate.hook_over(q, at("Y", 0.6, -1), 0.84, weight=weight("Y", 0.6, -1))),
         "Ⱳ": ("W", lambda q: ornate.hook_over(q, at("W", 0.6, -1), 0.84, weight=weight("W", 0.6, -1))),
         "Ƙ": ("K", lambda q: ornate.hook_over(q, at("K", 0.62, -1), 0.7, 0.36, 0.2, start=0.4)),
-        "Ƈ": ("C", lambda q: ornate.hook_off(q, span("C", 1), 0.8)),
-        "Ɠ": ("G", lambda q: ornate.hook_off(q, end("G", 0.88), 0.88)),
         "Ɓ": ("B", lambda q: ornate.hook_left(q, at("B", 0.75), 0.97)),
         "Ƥ": ("P", lambda q: ornate.hook_left(q, at("P", 0.75), 0.97)),
         "Ɗ": ("D", lambda q: ornate.hook_left(q, at("D", 0.6), 0.97)),
@@ -40,10 +40,6 @@ def ornate_added(k, form):
         "Ʈ": ("T", lambda q: ornate.tail(q, span("T", 0.5), under("T", span("T", 0.5)) + 0.04, start=0.5)),
         "Ɲ": ("N", lambda q: ornate.tail(q, at("N", 0.4), 0.36, side=-1, weight=weight("N", 0.4))),
         "Ƒ": ("F", lambda q: ornate.tail(q, at("F", 0.35), 0.35, side=-1, weight=weight("F", 0.35))),
-        "Ⱨ": ("H", lambda q: ornate.spur(q, end("H", 0.3) - 0.5 * weight("H", 0.3, -1) * k.S / u, 0.1)),
-        "Ⱪ": ("K", lambda q: ornate.spur(q, span("K", 0.88), under("K", span("K", 0.88)) + 0.02)),
-        "Ⱬ": ("Z", lambda q: ornate.spur(q, span("Z", 0.88), under("Z", span("Z", 0.88)) + 0.02)),
-        "\uA790": ("N", lambda q: ornate.spur(q, span("N", 0.88), under("N", span("N", 0.88)) + 0.02)),
     }[form]
     path = k.g(letter)
     if form in "ƳⱲ":
@@ -52,7 +48,79 @@ def ornate_added(k, form):
     return widen(k, union(path, ornate.draw(recipe, k)), k.w(letter))
 
 
-ORNATE_ADDED = "\uA7B2ỾƳⱲƘƇƓƁƤƊƬ\uA7AAⱤƮƝƑⱧⱩⱫ\uA790"
+ORNATE_ADDED = "\uA7B2ỾƳⱲƘƁƤƊƬ\uA7AAⱤƮƝƑ"
+
+
+def ornate_hooked(k, letter):
+    """Ƈ Ɠ: the upper end is taken off, and the stroke runs on through a valley into a hook."""
+    path, u = k.g(letter), k.H - k.b
+    x = path.bounds[2] - 0.155 * u if letter.upper() == "C" else spans(path, k.y(0.9))[-1][1] - 0.11 * u
+    shadow = [c for c in contours(path) if letter.upper() == "C" and c.bounds[1] > k.y(0.72)]
+    body = combine(*(c for c in contours(path) if c.bounds not in [s.bounds for s in shadow]))
+    middle = lambda x: next(((a + b) / 2, b - a) for a, b in spans(body, x, 0) if a > k.y(0.6))
+    (y, t), (before, _) = middle(x), middle(x - 0.03 * u)
+    slope = (y - before) / (0.03 * u)
+    if k.kind == "lc":
+        slope, u = 0.5 * slope, 1.02 * k.asc  # the hook reaches the ascenders
+    body = subtract(body, rect(x, k.y(0.6), 1e4, 1e4))
+    at = lambda dx, dy: f"{x + dx * u} {y + dy * u}"
+    dip = -0.018 if letter.upper() == "C" else -0.045
+    pen = Nib(0.092 * u, 0.055 * u)
+    first = t / (math.hypot(pen.thick * slope, pen.thin))
+    spec = (f"M {at(-0.015, -0.015 * slope)} C {at(0.05, 0.05 * slope)} {at(0.075, dip)} {at(0.105, dip)} C {at(0.2, dip)} {at(0.15, 0.27)} {at(0.29, 0.27)}"
+            f" C {at(0.4, 0.27)} {at(0.42, 0.18)} {at(0.375, 0.115)}")
+    hook = stroke(parse(spec), pen, [first, 1, 1, 0.65], pieces=6)
+    drop = ellipse(x + 0.355 * u, y + 0.125 * u, 0.047 * u)
+    return widen(k, union(body, *(clip(s, x1=x - 0.015 * u) for s in shadow), hook, drop), k.w(letter))
+
+
+def ornate_leaf(k, letter):
+    """Ⱨ Ⱪ: the right stem runs on below the line and ends in a point, its hairline beside it."""
+    path, u = k.g(letter), k.H - k.b
+    left = min(contours(path), key=lambda c: c.bounds[0])
+    cut = left.bounds[1] + (0.16 if letter == "H" else 0.23) * u
+    (h0, h1), (x0, x1) = spans(path, cut + 1)[-2:]
+    lean_in = (spans(path, cut + 0.012 * u)[-1][1] - x1) / (0.012 * u - 1)  # of the right edge
+    path = without_dust(k, subtract(path, rect((h0 + h1) / 2 - 0.05 * u, -1e4, 1e4, cut)))
+    low, lean = k.b - 0.25 * u, (0.075 if letter == "H" else 0.13) * u
+    tip, drop = (x0 + x1) / 2 + lean, cut - low
+    waist = min(x1, x0 + 0.078 * u)
+    leaf = outline(parse(f"M {x0} {cut + 1} C {x0 + 0.02 * u} {cut - 0.4 * drop} {tip - 0.075 * u} {low + 0.3 * drop} {tip} {low}"
+                         f" C {tip - 0.005 * u} {low + 0.3 * drop} {waist + 0.25 * lean} {cut - 0.5 * drop} {waist + 0.002 * u} {cut - 0.08 * u}"
+                         f" C {waist - 0.004 * u} {cut - 0.045 * u} {max(waist, x1 - 0.025 * u * lean_in)} {cut - 0.025 * u} {x1} {cut + 1} L {x0} {cut + 1}"))
+    x, gap = (h0 + h1) / 2, x0 - (h0 + h1) / 2
+    hair = stroke(parse(f"M {x} {cut + 1} C {x + 0.018 * u} {cut - 0.38 * drop} {tip - 0.095 * u - gap} {low + 0.4 * drop} {tip - 0.02 * u - gap} {low + 0.12 * drop}"), Nib(h1 - h0, h1 - h0))
+    return widen(k, union(path, leaf, hair), k.w(letter))
+
+
+def without_dust(k, path):
+    return combine(*(c for c in contours(path) if abs(c.area) > 2e-4 * k.H * k.H))
+
+
+def ornate_end(k, letter):
+    """The outer side of the curl that ends Z and N: its right edge, and at what height that is."""
+    path, u = k.g(letter), k.H - k.b
+    right = path.bounds[2]
+    level = [y / 100 for y in range(0, 30) if (spans(path, k.y(y / 100)) or [(0, 0)])[-1][1] > right - 0.002 * u]
+    return right, k.y(sum(level) / len(level))
+
+
+def ornate_drop(k, letter):
+    """Ⱬ Ꞑ: a leaf that leaves the curl on the outside and goes straight down."""
+    path, u = k.g(letter), k.H - k.b
+    x, y = ornate_end(k, letter)
+    low = k.b - 0.25 * u
+    left, _ = spans(path, y)[-1]
+    c, a = (left + x) / 2, x - 0.1 * u  # within the stroke, on the right and at the bottom
+    foot = sum(spans(path, a, 0)[0]) / 2
+    leaf = outline(parse(f"M {x} {y} C {x} {y - 0.14 * u} {x - 0.012 * u} {low + 0.13 * u} {x + 0.012 * u} {low}"
+                         f" C {x - 0.05 * u} {low + 0.08 * u} {x - 0.088 * u} {low + 0.16 * u} {a} {foot} C {a + 0.55 * (c - a)} {foot} {c} {y - 0.55 * (y - foot)} {c} {y} L {x} {y}"))
+    return widen(k, union(path, leaf), k.w(letter))
+
+
+for _char, _letter, _recipe in (("Ƈ", "C", ornate_hooked), ("Ɠ", "G", ornate_hooked), ("Ⱨ", "H", ornate_leaf), ("Ⱪ", "K", ornate_leaf),
+                                ("Ⱬ", "Z", ornate_drop), ("\uA790", "N", ornate_drop)):
+    ORNATE_REDONE[_char] = lambda k, letter=_letter, recipe=_recipe: recipe(k, letter)
 
 
 def caps(*chars):
@@ -174,6 +242,14 @@ def _(k):
 
 @caps("Ŧ")
 def _(k):
+    if k.style == "ornate":
+        # the thorn on the stem is the left half of the bar
+        path, u = k.g("T"), k.H - k.b
+        stem = lambda v: next(s for s in spans(path, k.y(v)) if s[1] - s[0] > 0.02 * u and s[0] > path.bounds[0] + 0.15 * u)
+        v = min((v / 100 for v in range(40, 56)), key=lambda v: stem(v)[0])
+        x0, x1 = stem(v)
+        x0, x1 = x0 - 0.03 * u, x1 + (x1 - x0) + 0.09 * u
+        return widen(k, union(path, k.blade(x0, k.y(v), x1, k.y(v), 1.15 * k.bar_t)), k.w("T"))
     return barred(k, "T", 0.48, left=0.75, right=0.75)
 
 
@@ -392,6 +468,15 @@ def palatal(k, path, x, y, start, right, low):
 def descender(k, path, x=None):
     """The square drop at the lower right of Ⱨ, Ⱪ, Ⱬ."""
     h = k.H - k.b
+    if k.style == "ornate":
+        # the right stem runs on into a point; at the foot of a z it leaves the corner
+        path = union(path)
+        x0, x1 = spans(path, 0.03 * h)[-1]
+        if x1 - x0 > 1.5 * k.S:
+            x0, x1 = path.bounds[2] - 0.95 * k.S, path.bounds[2]
+        low = 0.85 * k.desc
+        return union(path, outline(parse(f"M {x0} {0.04 * h} L {x0} {0.02 * low} C {x0} {0.35 * low} {x1 - 0.55 * k.S} {0.7 * low} {x1 + 0.04 * k.S} {low}"
+                                         f" C {x1 - 0.06 * k.S} {0.7 * low} {x1} {0.35 * low} {x1} 0 L {x1} {0.002 * h} L {x0} {0.04 * h}")))
     band = ink_band(path, k.b, k.b + 0.05 * h)
     x = band[1] if x is None else x
     w = max(0.6 * k.S, k.T)
@@ -579,8 +664,7 @@ def top_hooked(k, letter):
     if k.style == "wedge" and letter == "C":
         x1 = x0 + width
     if k.style == "ornate":
-        pen = Nib(max(0.7 * k.S, k.T), max(k.T, 0.4 * k.S), k.nib.cap)
-        return widen(k, curl(k, path, x1, k.y(0.84), "M -.34 .12 C -.12 -.08 .04 -.04 .1 .3 C .16 .66 .3 .8 .46 .8 C .64 .8 .74 .68 .74 .5", 0.32 * h, (0.4, 1, 0.9), nib=pen), k.w(letter))
+        return ornate_hooked(k, letter)
     # from where the bowl is level
     x = max((x0 + f / 100 * (x1 - x0) for f in range(40, 63, 2)), key=lambda x: sum(spans(path, x, 0)[-1]))
     low, high = spans(path, x, 0)[-1]
@@ -655,8 +739,17 @@ def _(k):
 def _(k):
     path = k.g("Z")
     h = k.H - k.b
+    if k.style == "ornate" and k.kind != "lc":
+        # out of the curl on the right, and round to the left
+        x, y = ornate_end(k, "Z")
+        left, right = spans(path, y)[-1]
+        start, x = (left + right) / 2, x - 0.045 * h
+        spec = (f"M {start} {y} C {start} {y - 0.05 * h} {x} {y - 0.08 * h} {x} {y - 0.14 * h} C {x} {k.b - 0.19 * h} {x - 0.08 * h} {k.b - 0.27 * h} {x - 0.2 * h} {k.b - 0.27 * h}"
+                f" C {x - 0.32 * h} {k.b - 0.27 * h} {x - 0.36 * h} {k.b - 0.2 * h} {x - 0.32 * h} {k.b - 0.135 * h}")
+        hook = stroke(parse(spec), Nib(0.09 * h, 0.045 * h), ornate.swell([(right - left) / (0.09 * h), 1, 1, 0.7]), pieces=6)
+        return widen(k, union(path, hook, ellipse(x - 0.3 * h, k.b - 0.143 * h, 0.047 * h)), k.w("Z"))
     y = path.bounds[1] + 0.4 * k.T
-    x1 = spans(path, y)[-1][1]
+    x1 = spans(path, y)[-1][1] if k.style != "ornate" else path.bounds[2]
     x0 = x1 - 0.85 * k.S
     return widen(k, union(path, tail(k, x0, x1, y, k.b - 0.3 * h, 0.38 * h)), k.w("Z"))
 
@@ -717,11 +810,53 @@ def _(k):
     return mirrored(k, "F")
 
 
+def ornate_arch(k, x0, x1, cut, top=1.0):
+    """The bowl and right side of the ornate U, growing out of an upright with edges x0 and x1 at `cut`.
+
+    `top` is how high the right side stands. Returns the shape and the underside of the bowl near its start.
+    """
+    path, u = k.g("U"), k.H - k.b
+    parts = sorted(contours(path), key=lambda c: -abs(c.area))
+    body, right = parts[0], parts[1]
+    shift = x1 - spans(body, k.y(0.5))[0][1] + 0.015 * u
+    # from just before the curl in the bowl
+    start = spans(body, k.y(0.17))[1][0] - 0.008 * u
+    # the curl hangs over the bowl, whose stroke is joined further on
+    join = start + 0.085 * u
+    (low, high), (low2, high2) = spans(body, join, 0)[0], spans(body, join + 0.02 * u, 0)[0]
+    above = lambda x: sum((spans(body, x, 0)[0][1], spans(body, x, 0)[1][0])) / 2
+    under_curl = polygon([(start - 1, -1e4), (join, -1e4), (join, above(join)), (join - 0.03 * u, above(join - 0.03 * u)), (start + 0.012 * u, above(start + 0.012 * u)), (start - 1, above(start + 0.012 * u))])
+    part = subtract(clip(body, x0=start), under_curl, rect(-1e4, k.y(0.45), right.bounds[0] - 0.05 * u, 1e4))
+    if top < 1:
+        # a piece is taken out of both: of the stem where it is equally wide above and below
+        d, level = (1 - top) * u, k.y(0.37)
+        part = union(clip(part, y1=level), move(clip(part, y0=level + d), 0, -d))
+        edges = lambda y: spans(right, y)[0]
+        level = min((k.y(v / 100) for v in range(24, 43)), key=lambda y: abs(edges(y)[1] - edges(y + d)[1]))
+        (a0, a1), (b0, b1) = edges(level), edges(level + d)
+        wide = (a1 - a0) / (b1 - b0)
+        right = union(clip(right, y1=level + 1), affine(clip(right, y0=level + d), a=wide, e=a0 - wide * b0, f=-d))
+    part = combine(part, right)
+    part, start = move(part, shift), join + shift
+    under, over = (low2 - low) / (0.02 * u), (high2 - high) / (0.02 * u)
+    drop = cut - low
+    bowl = outline(parse(f"M {x0} {cut + 1} C {x0} {cut - 0.62 * drop} {start - 0.5 * (start - x0)} {low - 0.5 * (start - x0) * under} {start + 1} {low + under}"
+                         f" L {start + 1} {high + over} C {start - 0.45 * (start - x1)} {high - 0.45 * (start - x1) * over} {x1} {cut - 0.55 * (cut - high)} {x1} {cut + 1} L {x0} {cut + 1}"))
+    return union(part, bowl), (start, low, under)
+
+
 @caps("Ɯ")
 def _(k):
     path = k.g("U")
     if k.style == "ornate":
-        path = clip(path, x1=path.bounds[2])
+        # the middle stem carries the second bowl
+        right = sorted(contours(path), key=lambda c: -abs(c.area))[1]
+        cut = k.y(0.36)
+        x0, x1 = spans(right, cut)[0]
+        arch, _ = ornate_arch(k, x0, x1, cut)
+        rest = combine(*(c for c in contours(path) if c.bounds != right.bounds))
+        path = union(rest, clip(right, y0=cut), arch)
+        return path, path.bounds[2] + k.w("U") - k.g("U").bounds[2]
     left, right = k.stem(path, 0.6, 0), k.stem(path, 0.6, -1)
     step = (right[0] + right[1] - left[0] - left[1]) / 2
     squeeze = 0.8
@@ -982,25 +1117,31 @@ def _(k):
 @caps("Ƕ")
 def _(k):
     if k.style == "ornate":
-        h, u = k.g("H"), k.g("U")
-        b0, b1 = k.stem(h, 0.2, -1)
-        part = fit(u, 0, k.b, (u.bounds[2] - u.bounds[0]) * 0.82, k.y(0.62))
-        p0, p1 = spans(part, k.y(0.4))[0]
-        part = subtract(move(part, b0 - p0), rect(-1e4, k.y(0.45), b0, 1e4))
-        path = union(h, part)
-        return path, path.bounds[2] + k.sb * 0.6
+        # the right stem of H bends into the bowl, and its hairline with it
+        path, u = k.g("H"), k.H - k.b
+        cut = min(contours(path), key=lambda c: c.bounds[0]).bounds[1] + 0.33 * u
+        (h0, h1), (x0, x1) = spans(path, cut)[-2:]
+        path = without_dust(k, subtract(path, rect(h0 - 0.05 * u, -1e4, 1e4, cut)))
+        arch, (start, low, under) = ornate_arch(k, x0, x1, cut, 0.68)
+        x, gap = (h0 + h1) / 2, x0 - (h0 + h1) / 2
+        end, foot = start + 0.06 * u, low + 0.06 * u * under - gap
+        hair = stroke(parse(f"M {x} {cut + 1} C {x} {cut - 0.52 * (cut - low)} {start - 0.5 * (start - x0)} {foot - 0.5 * (end - x0) * under} {end} {foot}"), Nib(h1 - h0, h1 - h0))
+        path = union(path, arch, hair)
+        return path, path.bounds[2] + k.w("U") - k.g("U").bounds[2]
     path = k.g("H")
-    x0, x1 = k.stem(path, 0.2, -1)
+    x0, x1 = k.stem(path, 0.34, -1)
     c, h = (x0 + x1) / 2, k.H - k.b
     far, top = c + max(0.6 * k.Ow, 2.3 * k.S), k.y(0.66)
     if k.style in ("serif", "wedge"):
         path = subtract(path, rect(x1, -1e4, 1e4, k.y(0.24)))
+    if k.style == "ink":  # the bowl is the foot of the stem
+        path = subtract(path, rect(x0 - 0.3 * k.S, -1e4, 1e4, k.y(0.3)))
     y = k.b + k.T / 2 - (0.012 * h if k.style != "ink" else 0)
     end = top - (k.S / 2 if k.nib.cap == "round" else 0)
-    bowl = tuple_stroke(k, f"M {c} {k.y(0.34)} C {c} {k.y(0.1)} {c + 0.22 * (far - c)} {y} {(c + far) / 2} {y} C {far - 0.18 * (far - c)} {y} {far} {k.y(0.1)} {far} {k.y(0.3)} L {far} {end}")
+    bowl = tuple_stroke(k, f"M {c} {k.y(0.34)} C {c} {k.y(0.1)} {c + 0.22 * (far - c)} {y} {(c + far) / 2} {y} C {far - 0.18 * (far - c)} {y} {far} {k.y(0.1)} {far} {k.y(0.3)} L {far} {end}", [(x1 - x0) / k.S, 1, 1, 1, 1])
     head = k.serif(far, top, up=True) if k.style in ("serif", "wedge") else None
     path = union(path, bowl, head)
-    return path, path.bounds[2] + k.sb * 0.8
+    return without_dust(k, union(path, level(k, path, x1 - 1, far, k.b))), path.bounds[2] + k.sb * 0.8
 
 
 @caps("Ɑ")
@@ -1075,24 +1216,56 @@ def _(k):
     return union(post, move(bowl, 0, -drop)), k.w("P")
 
 
+def level(k, path, x, end, y):
+    """Fills the dip between the corner of a stem at x and the bowl beside it, up to where that reaches the line y."""
+    up = y > k.y(0.5)
+    step = (end - x) / 80
+    for i in range(1, 80):
+        rows = spans(path, x + i * step, 0)
+        if rows and (rows[-1][1] >= y if up else rows[0][0] <= y):
+            edge, t = x + i * step, 0.8 * k.T
+            return rect(min(x, edge), y - t if up else y, max(x, edge), y if up else y + t)
+    return None
+
+
 @caps("Œ")
 def _(k):
     return ligature_oe(k)
+
+
+def ornate_arms(k, edge):
+    """The rod and arms of the ornate E, set beside a stem whose straight right side is at `edge`.
+
+    Returns them with the middle of the rod, its foot, the foot of the stem of E, and how far E moved.
+    """
+    parts = contours(k.g("E"))
+    arms = max(parts, key=lambda c: c.bounds[2])
+    stem = max((c for c in parts if c is not arms), key=lambda c: abs(c.area))
+    shift = edge - stem.bounds[2]
+    rod = spans(arms, k.y(0.45))[0]
+    return move(arms, shift), sum(rod) / 2 + shift, arms.bounds[1], stem.bounds[1], shift
 
 
 def ligature_oe(k):
     o, e = k.g("O"), k.g("E")
     x0, x1 = k.stem(e, 0.3)
     if k.style == "ornate":
-        w = o.bounds[2] - o.bounds[0]
-        shift = o.bounds[2] - 0.14 * w - e.bounds[0]
-        return union(o, move(e, shift)), k.w("E") + shift
+        # the right side of O is the stem of E, cut straight where the rod stands
+        left, right = max(spans(o, k.y(0.52)), key=lambda s: (s[1] - s[0]) * (s[0] > center(o)[0]))
+        edge = left + 0.57 * (right - left)
+        arms, rod, *_, shift = ornate_arms(k, edge)
+        shadow = max(contours(o), key=lambda c: c.bounds[2])  # the hairline around the letter
+        inside = [c for c in contours(o) if c is not shadow and c.bounds != shadow.bounds]
+        body = clip(combine(*inside), x1=edge)
+        return union(body, clip(shadow, x1=rod, y0=k.y(0.5)), arms), k.w("E") + shift
     ox0, _, ox1, _ = o.bounds
     at = ox1 - 0.24 * (ox1 - ox0) - (x1 - x0) / 2
     e = move(e, at - x0)
     if k.style in ("serif", "wedge"):
         e = subtract(e, rect(-1e4, -1e4, at, 1e4))
-    return union(clip(o, x1=at + 0.6 * k.S), e), k.w("E") + at - x0
+    path = union(clip(o, x1=at + 0.6 * k.S), e)
+    middle = (ox0 + ox1) / 2
+    return union(path, level(k, path, at + 1, middle, e.bounds[1]), level(k, path, at + 1, middle, e.bounds[3])), k.w("E") + at - x0
 
 
 @caps("Æ")
@@ -1100,9 +1273,17 @@ def _(k):
     a, e = k.g("A"), k.g("E")
     x0, x1 = k.stem(e, 0.3)
     if k.style == "ornate":
-        w = a.bounds[2] - a.bounds[0]
-        shift = a.bounds[2] - 0.12 * w - e.bounds[0]
-        return union(a, move(e, shift)), k.w("E") + shift
+        # one stem for both: that of A, its right side straight like that of E, with a new foot
+        h, cut = k.H - k.b, k.y(0.32)
+        (hair0, hair1), (left, edge) = spans(a, k.y(0.45))[-2:]
+        arms, rod, low, foot, shift = ornate_arms(k, edge)
+        body = subtract(clip(a, x1=edge), rect(hair0 - 0.05 * h, -1e4, 1e4, cut))
+        left = spans(a, cut)[-1][0]
+        toe = outline(parse(f"M {left} {cut + 1} L {edge} {cut + 1} L {edge} {foot} C {edge - 0.012 * h} {foot + 0.09 * h} {left} {foot + 0.12 * h} {left} {cut + 1}"))
+        x, t = (hair0 + hair1) / 2, hair1 - hair0
+        hair = stroke(parse(f"M {x} {cut + 1} C {x} {foot + 0.06 * h} {x + 0.035 * h} {low + 0.03 * h} {rod} {low + 0.012 * h}"), Nib(t, t))
+        side = rect(edge - 0.02 * h, cut, edge, k.y(0.86))  # that of A bends a little
+        return union(body, side, toe, hair, arms), k.w("E") + shift
     crown = ink_band(a, k.y(0.9), k.H)
     at = (crown[0] + crown[1]) / 2 + 0.05 * (a.bounds[2] - a.bounds[0])
     e = move(e, at - x0)
@@ -1150,7 +1331,11 @@ def _(k):
         path = subtract(path, rect(-1e4, -1e4, x0, k.y(0.3 if k.style == "serif" else 0.1)))
     x, low = (x0 + x1) / 2, k.b - 0.25 * (k.H - k.b)
     if k.style == "ornate":
-        return union(path, polygon([(x0, k.y(0.3)), (x1, k.y(0.3)), (x1, low + k.S), (x, low), (x0, low + k.S)])), k.w("B")
+        # the stem tapers to its point further down
+        u, cut = k.H - k.b, k.y(0.21)
+        s0, s1 = next(s for s in spans(path, cut) if s[1] - s[0] > 0.04 * u and s[1] > x)
+        return union(path, outline(parse(f"M {s0} {cut} C {s0 + 0.03 * u} {k.y(0.12)} {s1 - 0.085 * u} {k.y(0.04)} {s1 - 0.075 * u} {k.y(-0.06)} C {s1 - 0.07 * u} {k.y(-0.14)} {s1 - 0.045 * u} {k.y(-0.2)} {x1} {k.y(-0.28)}"
+                                        f" L {x1} {k.y(0.3)} L {x1 - 0.02 * u} {k.y(0.3)} L {s0} {cut}"))), k.w("B")
     return union(path, k.post(x, low, k.y(0.3)) if k.style == "ink" else rect(x0, low, x1, k.y(0.3))), k.w("B")
 
 
@@ -1207,6 +1392,18 @@ def _(k):
     left = clip(path, x1=k.stem(path)[1])
     x0, x1 = k.stem(path)
     step = 1.9 * k.S + 0.02 * k.H
+    if k.style in ("serif", "wedge"):
+        # an I whose serifs run on into those of L
+        left = k.g("I")
+        i0, _ = k.stem(left)
+        left = fit(left, left.bounds[0] + x0 - i0, path.bounds[1], left.bounds[2] + x0 - i0, path.bounds[3])
+        step = left.bounds[2] - path.bounds[0] + (-0.02 if k.style == "serif" else 0.045) * k.H
+    if k.style == "ink":
+        # the left stem of its H, which stands apart in the capitals
+        cap = k.source.cap
+        left = min(contours(cap.g("H")), key=lambda c: c.bounds[0])
+        left = scale(left, k.S / cap.S, 1)
+        left = fit(left, path.bounds[0], k.b, path.bounds[0] + left.bounds[2] - left.bounds[0], k.H)
     return union(left, move(path, step)), k.w("L") + step
 
 
@@ -1565,7 +1762,11 @@ def _(k):
 @lower("ɠ")
 def _(k):
     path, x0, x1 = single_storey_g(k)
-    return widen(k, with_f_top(k, path, x0, x1, squash=0.8), k.w("q"))
+    path = with_f_top(k, path, x0, x1, squash=0.8)
+    if k.style == "ornate":  # the shoulder of q falls away under it
+        low, high = spans(path, 0.7 * k.H)[-1][1], max(spans(path, v / 100 * k.H)[-1][1] for v in range(82, 91))
+        path = union(path, polygon([(x0 + 1, 0.7 * k.H), (low, 0.7 * k.H), (high, 0.84 * k.H), (high, 0.855 * k.H), (x0 + 1, 0.855 * k.H)]))
+    return widen(k, path, k.w("q"))
 
 
 LOWER["ƈ"] = lambda k: top_hooked(k, "c")
@@ -1823,6 +2024,11 @@ def _(k):
     a0, a1 = stem_of(k, u, 0.5 * k.H, 0)
     u = move(u, b0 - a0)
     u = subtract(u, rect(-1e4, 0.42 * k.H, b0, 1e4))
+    if k.style == "ornate":  # the arch above, the bowl below
+        a1 = spans(u, 0.42 * k.H)[0][1]
+        u = subtract(u, rect(-1e4, 0.42 * k.H, max(b1, a1) + 1, 1e4))
+        h = subtract(h, rect(b0 - 0.02 * k.H, -1e4, 1e4, 0.42 * k.H))
+        h = union(h, polygon([(b0, 0.42 * k.H - 1), (a1, 0.42 * k.H - 1), (b1, 0.6 * k.H), (b0, 0.6 * k.H)]))
     h = subtract(h, rect(b1, -1e4, 1e4, 0.15 * k.H))
     path = union(h, u)
     return path, k.w("u") + b0 - a0
@@ -1980,5 +2186,7 @@ def build(case, char):
             return case.seat(ornate.draw(ornate.CAPITALS[form], case), 0.6 * case.sb)
         if case.style == "ornate" and form in ORNATE_ADDED:
             return ornate_added(case, form)
+        if case.style == "ornate" and form in ORNATE_REDONE:
+            return ORNATE_REDONE[form](case)
         recipe = CAPS.get(form)
     return recipe(case) if recipe else None
