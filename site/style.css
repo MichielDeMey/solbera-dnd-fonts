@@ -73,7 +73,7 @@ footer .row { padding-top: 36px; border-top: 2px solid #141416 }
 footer .row > div { flex: 1 1 100% }
 footer p { margin-top: 14px; max-width: 46em; font-size: clamp(14px, 1.3cqw, 20px); line-height: 1.45 }
 
-footer h2, #try h2 {
+footer h2, #accents h2, #try h2 {
   font: 600 clamp(26px, 3.1cqw, 46px)/1.15 var(--sans);
   letter-spacing: -.01em;
   text-wrap: balance;
@@ -271,6 +271,28 @@ section > h2, .opening h2 { white-space: nowrap }
   white-space: normal;
 }
 
+/* Accents: every font at once, each in the colours of its own section */
+
+#accents { padding: 48px 6cqw 0 }
+#accents ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none }
+#accents li { font-family: var(--font), serif; white-space: nowrap }
+#accents p { max-width: 40em; margin: 32px 0 14px; font-size: clamp(17px, 1.6cqw, 24px); line-height: 1.45; text-wrap: pretty }
+
+#accents .nodesto { --font: "Nodesto Caps Condensed"; --scale: 1.09; --back: #bc0f0f; --ink: #fbeee0 }
+#accents .solbera { --font: "Solbera Imitation"; --scale: 0.72; --back: #141416; --ink: #f1ede6 }
+#accents .bookinsanity { --font: "Bookinsanity"; --scale: 1; --back: #e9e2d4; --ink: #141416 }
+#accents .mr-eaves { --font: "Mr Eaves Small Caps"; --scale: 0.92; --back: #e5ac3c; --ink: #1d1405 }
+#accents .scaly-sans { --font: "Scaly Sans"; --scale: 1.06; --back: #1e3b63; --ink: #e8eef6 }
+#accents .zatanna { --font: "Zatanna Misdirection"; --scale: 0.88; --back: #bccb94; --ink: #141a0c }
+#accents .scaly-caps { --font: "Scaly Sans Caps"; --scale: 0.88; --back: #43294a; --ink: #f1e4f0 }
+#accents .dungeon { --font: "Dungeon Drop Case"; --scale: 1.15; --back: #d9693a; --ink: #1a0d06 }
+
+#accents .words { gap: 8px; margin-top: max(18px, 2.6cqw) }
+.words li { flex: 1 1 auto; padding: 0 max(16px, 2cqw); background: var(--back); color: var(--ink); font-size: calc(var(--scale) * max(38px, 6.4cqw)); line-height: max(84px, 12cqw); text-align: center }
+
+#accents .languages { display: grid; grid-template-columns: 1fr 1fr; align-items: baseline; font-size: 28px }
+.languages li { font-size: calc(var(--scale) * 1em); line-height: calc(1.5em / var(--scale)) }
+
 /* Your own words */
 
 #try { padding: 48px 6cqw 0 }
@@ -368,6 +390,10 @@ section > h2, .opening h2 { white-space: nowrap }
   .invitation div { padding: 3.6cqw 4cqw 4cqw }
   .invitation p { font-size: 7.6cqw }
   .invitation p + p { margin-top: 1.4cqw }
+
+  #accents { padding: 7cqw 6cqw 0 }
+  #accents p { margin: 3cqw 0 1.4cqw }
+  #accents .languages { grid-template-columns: repeat(4, auto); justify-content: space-between; font-size: 4.2cqw }
 
   #try { padding: 7cqw 6cqw 0 }
   #words { margin: 2.6cqw 0 18px }
