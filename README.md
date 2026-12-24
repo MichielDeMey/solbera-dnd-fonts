@@ -4,7 +4,7 @@
 
 ## Download
 
-**[Download all fonts as a zip](https://github.com/MichielDeMey/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (24 OpenType fonts in 8 families), or see [all releases](https://github.com/MichielDeMey/solbera-dnd-fonts/releases).
+**[Download all fonts as a zip](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin.zip)** (24 OpenType fonts in 8 families), or see [all releases](https://github.com/dnd-gent/solbera-dnd-fonts/releases).
 
 Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
 
