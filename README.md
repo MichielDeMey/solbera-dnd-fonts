@@ -1,5 +1,7 @@
 # Summary
 
+[![npm](https://img.shields.io/npm/v/dnd-gent-fonts?logo=npm)](https://www.npmjs.com/package/dnd-gent-fonts)
+
 ![Samples of all eight families in Czech, Polish, Turkish, Vietnamese, Hausa, Ewe, Latvian, Yoruba and more](https://raw.githubusercontent.com/dnd-gent/solbera-dnd-fonts/master/preview.png)
 
 **[See and try all fonts on the website](https://dnd-gent.github.io/solbera-dnd-fonts/)**
@@ -10,7 +12,7 @@
 
 Unzip it and install the `.otf` files. If you have the original fonts installed, remove those first: the family names are the same.
 
-**For websites**, download [the same 27 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet. Both are also in the npm package, next to the `.otf` files:
+**For websites**, download [the same 27 fonts as `woff2`](https://github.com/dnd-gent/solbera-dnd-fonts/releases/latest/download/dnd-fonts-extended-latin-woff2.zip). Copy `fonts.css` and the `fonts` folder to your site and link the stylesheet. Both are also in the [npm package](https://www.npmjs.com/package/dnd-gent-fonts), next to the `.otf` files:
 
 ```bash
 npm install dnd-gent-fonts
